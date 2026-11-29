@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import type { AppData } from "./types";
 import { Login } from "./components/Login";
@@ -12,6 +12,7 @@ export default function App() {
   const [appData, setAppData] = useState<AppData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const apiAuthRetryUsed = useRef(false);
 
   useEffect(() => {
     if (!supabaseConfigured) return;
@@ -33,7 +34,7 @@ export default function App() {
       setLoading(false);
       const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
         setSession(nextSession);
-        if (!nextSession) setAppData(null);
+        if (!nextSession) { setAppData(null); apiAuthRetryUsed.current = false; }
       });
       unsubscribe = () => authListener.subscription.unsubscribe();
     })();
@@ -43,8 +44,16 @@ export default function App() {
   useEffect(() => {
     if (!session) return;
     setError("");
-    void api.app(session).then(setAppData).catch(async (requestError: unknown) => {
+    void api.app(session).then((nextData) => {
+      apiAuthRetryUsed.current = false;
+      setAppData(nextData);
+    }).catch(async (requestError: unknown) => {
       if (requestError instanceof ApiError && requestError.code === "invalid_token") {
+        if (apiAuthRetryUsed.current) {
+          await supabase.auth.signOut();
+          return;
+        }
+        apiAuthRetryUsed.current = true;
         const { data, error: refreshError } = await supabase.auth.refreshSession();
         if (!refreshError && data.session?.access_token !== session.access_token) {
           setSession(data.session);
