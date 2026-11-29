@@ -5,11 +5,12 @@ import {
   Banknote, BriefcaseBusiness, Building2, CalendarDays, Check, ChevronLeft, Clock3,
   ChevronRight, CircleDollarSign, ClipboardList, FileText, HardHat, Home,
   Landmark, LogOut, Menu, MoreHorizontal, Pencil, Plus, ReceiptText, Search,
-  Settings, ShieldCheck, TrendingDown, TrendingUp, UserPlus, UsersRound, WalletCards, X,
+  Settings, ShieldCheck, Sparkles, TrendingDown, TrendingUp, UserPlus, UsersRound, WalletCards, X,
 } from "lucide-react";
 import { api } from "../lib/api";
 import { BrandLogo } from "./BrandLogo";
 import { WorkforceModule } from "./WorkforceModule";
+import { AssistantPage } from "./AssistantPage";
 import type { AppData, Contract, LedgerEntry, ModalKind, Project, ProjectStatus, Section, Worker } from "../types";
 
 type ModalState = { kind: ModalKind; project?: Project; worker?: Worker; contract?: Contract };
@@ -18,6 +19,7 @@ type Props = { session: Session; initialData: AppData; onSignOut: () => void };
 const sectionMeta: Record<Section, { label: string; icon: typeof Home }> = {
   home: { label: "Início", icon: Home }, projects: { label: "Obras", icon: HardHat },
   finance: { label: "Financeiro", icon: WalletCards }, people: { label: "Pessoas", icon: UsersRound },
+  assistant: { label: "Assistente", icon: Sparkles },
   more: { label: "Mais", icon: MoreHorizontal },
 };
 const projectStatus: Record<ProjectStatus, string> = { planning: "Planejamento", active: "Ativa", paused: "Pausada", completed: "Concluída" };
@@ -83,6 +85,7 @@ export function ProductApp({ session, initialData, onSignOut }: Props) {
           {section === "projects" && <ProjectsPage data={data} selected={selectedProject} setSelected={setSelectedProjectId} open={setModal} />}
           {section === "finance" && <FinancePage data={data} open={setModal} />}
           {section === "people" && <PeoplePage session={session} data={data} selected={selectedWorker} setSelected={setSelectedWorkerId} open={setModal} refresh={refresh} />}
+          {section === "assistant" && <AssistantPage session={session} />}
           {section === "more" && <MorePage data={data} onSignOut={onSignOut} />}
         </main>
       </div>
