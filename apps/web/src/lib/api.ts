@@ -44,6 +44,7 @@ async function request<T>(
       body.error?.message ?? "Não foi possível concluir a operação.",
     );
   }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -145,5 +146,8 @@ export const api = {
   previewPayroll: (session: Session, body: unknown) => request<PayrollPreview>("/api/payroll/preview", session, { method: "POST", body: JSON.stringify(body) }),
   createPayrollClosing: (session: Session, body: unknown) => request<PayrollClosing>("/api/payroll", session, { method: "POST", body: JSON.stringify(body) }),
   confirmPayrollClosing: (session: Session, id: string, idempotencyKey: string) => request<PayrollClosing>(`/api/payroll/${id}/confirm`, session, { method: "POST", headers: { "idempotency-key": idempotencyKey } }),
+  assistantHistory: (session: Session) => request<{ enabled: boolean; messages: Array<{ role: "user" | "assistant"; content: string }> }>("/api/assistant", session),
+  askAssistant: (session: Session, message: string) => request<{ answer: string }>("/api/assistant/messages", session, { method: "POST", body: JSON.stringify({ message }) }),
+  clearAssistant: (session: Session) => request<void>("/api/assistant", session, { method: "DELETE" }),
 };
 

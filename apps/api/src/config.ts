@@ -14,6 +14,13 @@ const envSchema = z.object({
     z.string().min(10).optional(),
   ),
   OPENAI_MODEL: z.string().min(1).default("gpt-6.2-astra"),
+  OPENAI_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(20_000),
+  AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(60).default(10),
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(100).max(4_000).default(700),
+  AI_MAX_TOOL_CALLS: z.coerce.number().int().min(1).max(10).default(4),
+  AI_HISTORY_MESSAGES: z.coerce.number().int().min(2).max(20).default(8),
+  AI_CONTEXT_TTL_MINUTES: z.coerce.number().int().min(5).max(1_440).default(60),
+  AI_MONTHLY_TOKEN_BUDGET: z.coerce.number().int().min(1_000).default(250_000),
 });
 
 export const config = envSchema.parse(process.env);

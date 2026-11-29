@@ -13,6 +13,7 @@ import { contractsRouter, contractStagesRouter } from "./routes/contracts.js";
 import { financeRouter } from "./routes/finance.js";
 import { timeEntriesRouter } from "./routes/time-entries.js";
 import { payrollRouter } from "./routes/payroll.js";
+import { assistantRouter } from "./routes/assistant.js";
 
 export const app = express();
 
@@ -40,6 +41,7 @@ app.use("/api/contract-stages", contractStagesRouter);
 app.use("/api/finance", financeRouter);
 app.use("/api/time-entries", timeEntriesRouter);
 app.use("/api/payroll", payrollRouter);
+app.use("/api/assistant", assistantRouter);
 
 const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof ZodError) {

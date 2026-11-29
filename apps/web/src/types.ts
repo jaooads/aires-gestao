@@ -120,5 +120,5 @@ export type AppData = {
   };
 };
 
-export type Section = "home" | "projects" | "finance" | "people" | "more";
+export type Section = "home" | "projects" | "finance" | "people" | "assistant" | "more";
 export type ModalKind = "project" | "worker" | "advance" | "expense" | "receipt" | "contract" | "stage" | "link-worker";
