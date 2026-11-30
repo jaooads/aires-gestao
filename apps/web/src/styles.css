@@ -3573,6 +3573,81 @@ textarea {
   border-radius: 14px 4px 14px 14px;
   background: #fff6f1;
 }
+.assistant-proposal {
+  margin: 8px 0 14px 44px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--brand-orange);
+  border-radius: var(--radius-md);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+.assistant-proposal header,
+.assistant-proposal footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.assistant-proposal header span {
+  display: block;
+  color: var(--brand-orange-dark);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.assistant-proposal header strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 16px;
+}
+.proposal-status {
+  padding: 6px 9px;
+  border-radius: 999px;
+  color: var(--brand-orange-dark);
+  background: var(--brand-orange-soft);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.proposal-status.confirmed {
+  color: var(--success);
+  background: #eaf6ef;
+}
+.proposal-status.cancelled,
+.proposal-status.expired {
+  color: var(--muted);
+  background: #f0efec;
+}
+.assistant-proposal dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.assistant-proposal dt {
+  color: var(--muted);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+.assistant-proposal dd {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.assistant-proposal > p {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--brand-orange);
+  color: var(--muted);
+  background: #f7f6f3;
+  font-size: 12px;
+}
+.assistant-proposal footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
 .assistant-typing {
   color: var(--muted);
 }
@@ -3815,6 +3890,28 @@ textarea {
   }
   .assistant-message {
     max-width: 94%;
+  }
+  .assistant-proposal {
+    margin-left: 0;
+    padding: 15px;
+  }
+  .assistant-proposal header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .assistant-proposal dl {
+    grid-template-columns: 1fr;
+  }
+  .assistant-proposal footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .assistant-proposal footer .primary-button {
+    grid-column: 1 / -1;
+  }
+  .assistant-proposal footer button {
+    justify-content: center;
+    width: 100%;
   }
   .assistant-suggestions {
     grid-template-columns: 1fr;

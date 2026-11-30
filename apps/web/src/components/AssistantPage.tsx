@@ -1,10 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Bot, Mic, RotateCcw, Send, Sparkles, Square, Trash2, UserRound, X } from "lucide-react";
+import type { AssistantFinancialProposal } from "@aires/shared";
+import {
+  Bot,
+  CheckCircle2,
+  Mic,
+  Pencil,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Square,
+  Trash2,
+  UserRound,
+  X,
+} from "lucide-react";
 import { api } from "../lib/api";
 
 type Message = { role: "user" | "assistant"; content: string };
 const suggestions = [
+  "Hoje dei 200 reais de vale para o Marcelo na Obra do Centro.",
+  "Hoje gastei 80 reais de combustível.",
   "Qual é o resumo financeiro da empresa?",
   "Quais obras estão ativas?",
   "Quanto temos a receber?",
@@ -19,9 +34,14 @@ const preferredAudioTypes = [
 ];
 const formatTimer = (seconds: number) =>
   `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+const formatMoney = (cents: number) =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
+const formatDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR");
 
 export function AssistantPage({ session }: { session: Session }) {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [proposals, setProposals] = useState<AssistantFinancialProposal[]>([]);
+  const [proposalActionId, setProposalActionId] = useState("");
   const [enabled, setEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -44,11 +64,11 @@ export function AssistantPage({ session }: { session: Session }) {
   const transcriptionAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    void api
-      .assistantHistory(session)
-      .then((result) => {
-        setMessages(result.messages);
-        setEnabled(result.enabled);
+    void Promise.all([api.assistantHistory(session), api.assistantProposals(session)])
+      .then(([history, proposalResult]) => {
+        setMessages(history.messages);
+        setEnabled(history.enabled);
+        setProposals(proposalResult.proposals);
       })
       .catch((reason: unknown) =>
         setError(reason instanceof Error ? reason.message : "Não foi possível abrir o assistente."),
@@ -220,6 +240,11 @@ export function AssistantPage({ session }: { session: Session }) {
     try {
       const result = await api.askAssistant(session, message);
       setMessages((current) => [...current, { role: "assistant", content: result.answer }]);
+      if (result.proposal)
+        setProposals((current) => [
+          result.proposal!,
+          ...current.filter((item) => item.id !== result.proposal!.id),
+        ]);
       if (transcribed) clearRecording();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível consultar agora.");
@@ -238,6 +263,56 @@ export function AssistantPage({ session }: { session: Session }) {
       setMessages([]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível limpar a conversa.");
+    }
+  };
+
+  const confirmProposal = async (proposal: AssistantFinancialProposal) => {
+    if (proposalActionId) return;
+    setProposalActionId(proposal.id);
+    setError("");
+    try {
+      await api.confirmAssistantProposal(session, proposal.id, crypto.randomUUID());
+      setProposals((current) =>
+        current.map((item) => (item.id === proposal.id ? { ...item, status: "confirmed" } : item)),
+      );
+      setMessages((current) => [
+        ...current,
+        {
+          role: "assistant",
+          content: `${proposal.kind === "advance" ? "Vale" : "Despesa"} confirmado e registrado com sucesso.`,
+        },
+      ]);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível confirmar a proposta.");
+      const refreshed = await api.assistantProposals(session).catch(() => null);
+      if (refreshed) setProposals(refreshed.proposals);
+    } finally {
+      setProposalActionId("");
+    }
+  };
+
+  const cancelProposal = async (proposal: AssistantFinancialProposal, correct = false) => {
+    if (proposalActionId) return;
+    setProposalActionId(proposal.id);
+    setError("");
+    try {
+      await api.cancelAssistantProposal(session, proposal.id);
+      setProposals((current) =>
+        current.map((item) => (item.id === proposal.id ? { ...item, status: "cancelled" } : item)),
+      );
+      if (correct) {
+        const subject =
+          proposal.kind === "advance"
+            ? `vale para ${proposal.worker?.name ?? "o trabalhador"}`
+            : `despesa de ${proposal.description ?? proposal.category ?? "empresa"}`;
+        setDraft(
+          `Registre um ${subject}, no valor de ${formatMoney(proposal.amountCents)}, realizado em ${formatDate(proposal.occurredOn)}. Corrigindo: `,
+        );
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível cancelar a proposta.");
+    } finally {
+      setProposalActionId("");
     }
   };
 
@@ -261,8 +336,8 @@ export function AssistantPage({ session }: { session: Session }) {
           <div className="assistant-notice">
             <Sparkles size={18} />
             <span>
-              <strong>Somente consulta.</strong> O assistente não cadastra, altera, paga ou exclui
-              dados.
+              <strong>Consulta e lançamentos seguros.</strong> Vales e despesas só são registrados
+              depois da sua confirmação.
             </span>
           </div>
           <div className="assistant-messages" aria-live="polite">
@@ -295,6 +370,97 @@ export function AssistantPage({ session }: { session: Session }) {
                 </article>
               ))
             )}
+            {proposals.map((proposal) => (
+              <article className="assistant-proposal" key={proposal.id}>
+                <header>
+                  <div>
+                    <span>PROPOSTA DE LANÇAMENTO</span>
+                    <strong>
+                      {proposal.kind === "advance" ? "Vale / adiantamento" : "Despesa"}
+                    </strong>
+                  </div>
+                  <small className={`proposal-status ${proposal.status}`}>
+                    {
+                      {
+                        pending: "Aguardando confirmação",
+                        confirmed: "Confirmado",
+                        cancelled: "Cancelado",
+                        expired: "Expirado",
+                      }[proposal.status]
+                    }
+                  </small>
+                </header>
+                <dl>
+                  {proposal.worker && (
+                    <div>
+                      <dt>Trabalhador</dt>
+                      <dd>{proposal.worker.name}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Obra</dt>
+                    <dd>{proposal.project?.name ?? "Despesa geral"}</dd>
+                  </div>
+                  <div>
+                    <dt>Valor</dt>
+                    <dd>{formatMoney(proposal.amountCents)}</dd>
+                  </div>
+                  <div>
+                    <dt>Data</dt>
+                    <dd>{formatDate(proposal.occurredOn)}</dd>
+                  </div>
+                  {proposal.category && (
+                    <div>
+                      <dt>Categoria</dt>
+                      <dd>{proposal.category}</dd>
+                    </div>
+                  )}
+                  {(proposal.description || proposal.note) && (
+                    <div>
+                      <dt>Descrição</dt>
+                      <dd>{proposal.description ?? proposal.note}</dd>
+                    </div>
+                  )}
+                </dl>
+                <p>
+                  <strong>Efeito financeiro:</strong> saída de caixa
+                  {proposal.kind === "advance" && "; valor antecipado a compensar no fechamento"}.
+                </p>
+                {proposal.status === "pending" && (
+                  <footer>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={Boolean(proposalActionId)}
+                      onClick={() => void cancelProposal(proposal)}
+                    >
+                      <X size={17} /> Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={Boolean(proposalActionId)}
+                      onClick={() => void cancelProposal(proposal, true)}
+                    >
+                      <Pencil size={17} /> Corrigir
+                    </button>
+                    <button
+                      type="button"
+                      className="primary-button"
+                      disabled={Boolean(proposalActionId)}
+                      onClick={() => void confirmProposal(proposal)}
+                    >
+                      {proposalActionId === proposal.id ? (
+                        <span className="spinner" />
+                      ) : (
+                        <CheckCircle2 size={17} />
+                      )}
+                      Confirmar
+                    </button>
+                  </footer>
+                )}
+              </article>
+            ))}
             {sending && (
               <article className="assistant-message assistant">
                 <span>
@@ -406,7 +572,7 @@ export function AssistantPage({ session }: { session: Session }) {
                   void send(draft);
                 }
               }}
-              placeholder="Ex.: Quanto temos a receber?"
+              placeholder="Ex.: Hoje gastei R$ 80 de combustível"
               disabled={
                 !enabled || sending || voiceState === "recording" || voiceState === "transcribing"
               }

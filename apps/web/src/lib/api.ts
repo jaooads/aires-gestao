@@ -3,7 +3,10 @@ import type {
   AppSnapshotResponse,
   AdvanceProposalRequest,
   AdvanceProposalResponse,
+  AssistantFinancialProposal,
+  AssistantMessageResponse,
   BootstrapResponse,
+  ConfirmAssistantFinancialProposalResponse,
   ConfirmAdvanceResponse,
 } from "@aires/shared";
 import type {
@@ -206,10 +209,22 @@ export const api = {
       "/api/assistant",
       session,
     ),
+  assistantProposals: (session: Session) =>
+    request<{ proposals: AssistantFinancialProposal[] }>("/api/assistant/proposals", session),
   askAssistant: (session: Session, message: string) =>
-    request<{ answer: string }>("/api/assistant/messages", session, {
+    request<AssistantMessageResponse>("/api/assistant/messages", session, {
       method: "POST",
       body: JSON.stringify({ message }),
+    }),
+  confirmAssistantProposal: (session: Session, proposalId: string, key: string) =>
+    request<ConfirmAssistantFinancialProposalResponse>(
+      `/api/assistant/proposals/${proposalId}/confirm`,
+      session,
+      { method: "POST", headers: { "idempotency-key": key } },
+    ),
+  cancelAssistantProposal: (session: Session, proposalId: string) =>
+    request<void>(`/api/assistant/proposals/${proposalId}/cancel`, session, {
+      method: "POST",
     }),
   transcribeAssistantAudio: (session: Session, audio: Blob, signal?: AbortSignal) =>
     request<{ text: string; operationId: string; durationSeconds: number }>(
