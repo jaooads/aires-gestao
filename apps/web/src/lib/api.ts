@@ -3,7 +3,7 @@ import type {
   AppSnapshotResponse,
   AdvanceProposalRequest,
   AdvanceProposalResponse,
-  AssistantFinancialProposal,
+  AssistantProposal,
   AssistantMessageResponse,
   BootstrapResponse,
   ConfirmAssistantFinancialProposalResponse,
@@ -210,7 +210,7 @@ export const api = {
       session,
     ),
   assistantProposals: (session: Session) =>
-    request<{ proposals: AssistantFinancialProposal[] }>("/api/assistant/proposals", session),
+    request<{ proposals: AssistantProposal[] }>("/api/assistant/proposals", session),
   askAssistant: (session: Session, message: string) =>
     request<AssistantMessageResponse>("/api/assistant/messages", session, {
       method: "POST",
