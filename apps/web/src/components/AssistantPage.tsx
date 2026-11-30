@@ -95,7 +95,8 @@ export function AssistantPage({ session }: { session: Session }) {
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || mimeType });
         chunksRef.current = [];
         if (blob.size < 256) { setVoiceState("idle"); setError("A gravação ficou vazia. Tente novamente."); return; }
-        setAudioBlob(blob); setVoiceState("recorded");
+        setAudioBlob(blob);
+        void transcribeRecording(blob);
       };
       recordingStartedAtRef.current = Date.now(); setRecordingSeconds(0); setVoiceState("recording");
       timerRef.current = window.setInterval(() => {
@@ -111,13 +112,13 @@ export function AssistantPage({ session }: { session: Session }) {
     }
   };
 
-  const transcribeRecording = async () => {
-    if (!audioBlob || voiceState === "transcribing") return;
+  const transcribeRecording = async (recording = audioBlob) => {
+    if (!recording || transcriptionAbortRef.current) return;
     const controller = new AbortController(); transcriptionAbortRef.current = controller;
     setError(""); setVoiceState("transcribing");
     try {
-      const result = await api.transcribeAssistantAudio(session, audioBlob, controller.signal);
-      setDraft(result.text); setTranscribed(true); setVoiceState("recorded");
+      const result = await api.transcribeAssistantAudio(session, recording, controller.signal);
+      setDraft(result.text); setAudioBlob(null); setRecordingSeconds(0); setTranscribed(true); setVoiceState("idle");
     } catch (reason) {
       if (reason instanceof DOMException && reason.name === "AbortError") return;
       setVoiceState("recorded"); setError(reason instanceof Error ? reason.message : "Não foi possível transcrever o áudio.");
@@ -159,7 +160,8 @@ export function AssistantPage({ session }: { session: Session }) {
         {!enabled && <p className="assistant-error">O Assistente Aires ainda não foi configurado neste ambiente.</p>}
         {error && <p className="assistant-error" role="alert">{error}</p>}
         {voiceState === "recording" && <div className="voice-recorder recording" role="status"><span className="recording-indicator"><i />Microfone ativo</span><strong>{formatTimer(recordingSeconds)}</strong><div><button type="button" className="voice-stop" onClick={stopRecording} aria-label="Parar gravação"><Square size={17} />Parar</button><button type="button" className="voice-cancel" onClick={cancelRecording} aria-label="Cancelar gravação"><X size={18} />Cancelar</button></div></div>}
-        {(voiceState === "recorded" || voiceState === "transcribing") && audioBlob && <div className="voice-recorder review"><div><strong>{transcribed ? "Transcrição pronta para revisão" : "Gravação pronta"}</strong><small>{formatTimer(recordingSeconds)} · ouça antes de transcrever</small></div>{audioUrl && <audio controls preload="metadata" src={audioUrl}>Seu navegador não reproduz este áudio.</audio>}<div className="voice-review-actions"><button type="button" className="secondary-button" onClick={clearRecording} disabled={voiceState === "transcribing"}><Trash2 size={16} />Descartar</button><button type="button" className="secondary-button" onClick={() => void startRecording()} disabled={voiceState === "transcribing"}><RotateCcw size={16} />Gravar novamente</button><button type="button" className="primary-button" onClick={() => void transcribeRecording()} disabled={voiceState === "transcribing"}>{voiceState === "transcribing" ? "Transcrevendo…" : transcribed ? "Transcrever novamente" : "Transcrever"}</button></div></div>}
+        {voiceState === "transcribing" && <div className="voice-recorder transcribing" role="status"><span className="spinner" /><div><strong>Transcrevendo áudio…</strong><small>O texto aparecerá no campo abaixo.</small></div></div>}
+        {voiceState === "recorded" && audioBlob && <div className="voice-recorder review"><div><strong>Não foi possível transcrever automaticamente</strong><small>{formatTimer(recordingSeconds)} · ouça ou tente novamente</small></div>{audioUrl && <audio controls preload="metadata" src={audioUrl}>Seu navegador não reproduz este áudio.</audio>}<div className="voice-review-actions"><button type="button" className="secondary-button" onClick={clearRecording}><Trash2 size={16} />Descartar</button><button type="button" className="secondary-button" onClick={() => void startRecording()}><RotateCcw size={16} />Gravar novamente</button><button type="button" className="primary-button" onClick={() => void transcribeRecording()}>Tentar transcrever novamente</button></div></div>}
         <form className="assistant-composer" onSubmit={submit}>
           <label htmlFor="assistant-message" className="sr-only">Pergunta para o Assistente Aires</label>
           <textarea id="assistant-message" rows={2} maxLength={1000} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(draft); } }} placeholder="Ex.: Quanto temos a receber?" disabled={!enabled || sending || voiceState === "recording" || voiceState === "transcribing"} />
