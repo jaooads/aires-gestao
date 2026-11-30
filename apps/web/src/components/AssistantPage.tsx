@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import type { AssistantFinancialProposal, AssistantProposal } from "@aires/shared";
+import type {
+  AssistantFinancialProposal,
+  AssistantMemoryProposal,
+  AssistantProposal,
+  AssistantProposalUnion,
+} from "@aires/shared";
 import {
   Bot,
   CheckCircle2,
@@ -18,6 +23,8 @@ import { api } from "../lib/api";
 
 type Message = { role: "user" | "assistant"; content: string };
 const suggestions = [
+  "Hoje fui ver uma possível reforma para o Carlos em Brusque.",
+  "Lembra daquela reforma do Carlos?",
   "Cadastre a Ana como cliente.",
   "Crie uma obra de ampliação para o Roberto.",
   "Hoje dei 200 reais de vale para o Marcelo na Obra do Centro.",
@@ -39,20 +46,41 @@ const formatTimer = (seconds: number) =>
 const formatMoney = (cents: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 const formatDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR");
-const isFinancialProposal = (proposal: AssistantProposal): proposal is AssistantFinancialProposal =>
+const formatMargin = (basisPoints: number | null) =>
+  basisPoints === null ? "Não calculável" : `${(basisPoints / 100).toLocaleString("pt-BR")}%`;
+const isFinancialProposal = (
+  proposal: AssistantProposalUnion,
+): proposal is AssistantFinancialProposal =>
   proposal.kind === "advance" || proposal.kind === "expense";
-const proposalTitle = (proposal: AssistantProposal) =>
+const isMemoryProposal = (proposal: AssistantProposalUnion): proposal is AssistantMemoryProposal =>
+  proposal.kind.startsWith("memory_") || proposal.kind === "estimate_save";
+const proposalTitle = (proposal: AssistantProposalUnion) =>
   ({
     advance: "Vale / adiantamento",
     expense: "Despesa",
     client: "Cadastro de cliente",
     project: "Cadastro de obra",
     client_project: "Cadastro de cliente e obra",
+    memory_create: "Guardar memória",
+    memory_update: "Atualizar memória",
+    memory_archive: "Arquivar memória",
+    memory_delete: "Remover memória",
+    estimate_save: "Salvar versão do orçamento",
   })[proposal.kind];
+const proposalActionLabel = (proposal: AssistantProposalUnion) =>
+  (
+    ({
+      memory_create: "Guardar",
+      memory_update: "Atualizar",
+      memory_archive: "Arquivar",
+      memory_delete: "Remover",
+      estimate_save: "Salvar orçamento",
+    }) as Record<string, string>
+  )[proposal.kind] ?? "Confirmar";
 
 export function AssistantPage({ session }: { session: Session }) {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [proposals, setProposals] = useState<AssistantProposal[]>([]);
+  const [proposals, setProposals] = useState<AssistantProposalUnion[]>([]);
   const [proposalActionId, setProposalActionId] = useState("");
   const [enabled, setEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -278,7 +306,7 @@ export function AssistantPage({ session }: { session: Session }) {
     }
   };
 
-  const confirmProposal = async (proposal: AssistantProposal) => {
+  const confirmProposal = async (proposal: AssistantProposalUnion) => {
     if (proposalActionId) return;
     setProposalActionId(proposal.id);
     setError("");
@@ -303,7 +331,7 @@ export function AssistantPage({ session }: { session: Session }) {
     }
   };
 
-  const cancelProposal = async (proposal: AssistantProposal, correct = false) => {
+  const cancelProposal = async (proposal: AssistantProposalUnion, correct = false) => {
     if (proposalActionId) return;
     setProposalActionId(proposal.id);
     setError("");
@@ -321,9 +349,18 @@ export function AssistantPage({ session }: { session: Session }) {
           setDraft(
             `Registre um ${subject}, no valor de ${formatMoney(proposal.amountCents)}, realizado em ${formatDate(proposal.occurredOn)}. Corrigindo: `,
           );
-        } else {
+        } else if (!isMemoryProposal(proposal)) {
           const project = proposal.project ? ` e a obra ${proposal.project.name}` : "";
           setDraft(`Cadastre o cliente ${proposal.client.name}${project}. Corrigindo: `);
+        } else {
+          const correctionPrefix = {
+            memory_create: `Guarde uma memória sobre ${proposal.memory.subject}.`,
+            memory_update: `Atualize a memória ${proposal.memory.subject}.`,
+            memory_archive: `Arquive a memória ${proposal.memory.subject}.`,
+            memory_delete: `Apague a memória ${proposal.memory.subject}.`,
+            estimate_save: `Revise o orçamento de ${proposal.memory.subject}.`,
+          }[proposal.kind];
+          setDraft(`${correctionPrefix} Corrigindo: `);
         }
       }
     } catch (reason) {
@@ -353,8 +390,8 @@ export function AssistantPage({ session }: { session: Session }) {
           <div className="assistant-notice">
             <Sparkles size={18} />
             <span>
-              <strong>Consulta e ações seguras.</strong> Cadastros e lançamentos só são registrados
-              depois da sua confirmação.
+              <strong>Consulta, memória e ações seguras.</strong> Nada é guardado ou registrado sem
+              sua confirmação.
             </span>
           </div>
           <div className="assistant-messages" aria-live="polite">
@@ -444,6 +481,93 @@ export function AssistantPage({ session }: { session: Session }) {
                       {proposal.kind === "advance" &&
                         "; valor antecipado a compensar no fechamento"}
                       .
+                    </p>
+                  </>
+                ) : isMemoryProposal(proposal) ? (
+                  <>
+                    <dl>
+                      <div>
+                        <dt>Assunto</dt>
+                        <dd>{proposal.memory.subject}</dd>
+                      </div>
+                      {proposal.memory.clientReference && (
+                        <div>
+                          <dt>Cliente citado</dt>
+                          <dd>{proposal.memory.clientReference}</dd>
+                        </div>
+                      )}
+                      {proposal.memory.location && (
+                        <div>
+                          <dt>Local</dt>
+                          <dd>{proposal.memory.location}</dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt>Situação</dt>
+                        <dd>
+                          {
+                            {
+                              open: "Em acompanhamento",
+                              won: "Convertida",
+                              lost: "Não fechada",
+                              archived: "Arquivada",
+                            }[proposal.memory.businessStatus]
+                          }
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Resumo</dt>
+                        <dd>{proposal.memory.summary}</dd>
+                      </div>
+                      {proposal.memory.estimatedAmountCents !== null && (
+                        <div>
+                          <dt>Valor lembrado</dt>
+                          <dd>{formatMoney(proposal.memory.estimatedAmountCents)}</dd>
+                        </div>
+                      )}
+                      {proposal.estimate && (
+                        <>
+                          <div>
+                            <dt>Receita estimada</dt>
+                            <dd>{formatMoney(proposal.estimate.revenueCents)}</dd>
+                          </div>
+                          <div>
+                            <dt>Custos conhecidos</dt>
+                            <dd>{formatMoney(proposal.estimate.calculation.informedCostsCents)}</dd>
+                          </div>
+                          <div>
+                            <dt>Reserva</dt>
+                            <dd>{formatMoney(proposal.estimate.calculation.contingencyCents)}</dd>
+                          </div>
+                          <div>
+                            <dt>Resultado preliminar</dt>
+                            <dd>{formatMoney(proposal.estimate.calculation.resultCents)}</dd>
+                          </div>
+                          <div>
+                            <dt>Margem preliminar</dt>
+                            <dd>{formatMargin(proposal.estimate.calculation.marginBasisPoints)}</dd>
+                          </div>
+                          <div>
+                            <dt>Materiais</dt>
+                            <dd>
+                              {
+                                {
+                                  aires: "Responsabilidade da Aires",
+                                  client: "Pagos pelo cliente",
+                                  shared: "Responsabilidade compartilhada",
+                                  unknown: "Responsabilidade não informada",
+                                }[proposal.estimate.materialsResponsibility]
+                              }
+                            </dd>
+                          </div>
+                        </>
+                      )}
+                    </dl>
+                    <p>
+                      <strong>Importante:</strong>{" "}
+                      {proposal.estimate
+                        ? "resultado preliminar; custos não informados não estão incluídos e nada será lançado no caixa."
+                        : "a memória só será persistida após esta confirmação e não cria uma obra contratada."}
                     </p>
                   </>
                 ) : (
@@ -552,7 +676,7 @@ export function AssistantPage({ session }: { session: Session }) {
                       ) : (
                         <CheckCircle2 size={17} />
                       )}
-                      Confirmar
+                      {proposalActionLabel(proposal)}
                     </button>
                   </footer>
                 )}
@@ -669,7 +793,7 @@ export function AssistantPage({ session }: { session: Session }) {
                   void send(draft);
                 }
               }}
-              placeholder="Ex.: Cadastre a Ana como cliente"
+              placeholder="Ex.: Lembra daquela reforma do Carlos?"
               disabled={
                 !enabled || sending || voiceState === "recording" || voiceState === "transcribing"
               }

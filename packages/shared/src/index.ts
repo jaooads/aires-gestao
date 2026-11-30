@@ -112,6 +112,53 @@ export type AssistantRegistrationProposal = {
 
 export type AssistantProposal = AssistantFinancialProposal | AssistantRegistrationProposal;
 
+export type EstimateCostBreakdown = {
+  laborCents: number;
+  materialsCents: number;
+  equipmentCents: number;
+  transportCents: number;
+  foodCents: number;
+  outsourcedCents: number;
+  additionalCents: number;
+  taxesCents: number;
+};
+
+export type EstimateCalculation = {
+  revenueCents: number;
+  informedCostsCents: number;
+  contingencyCents: number;
+  resultCents: number;
+  marginBasisPoints: number | null;
+  excludedMaterialsCents: number;
+};
+
+export type AssistantMemoryProposal = {
+  id: string;
+  status: "pending" | "confirmed" | "cancelled" | "expired";
+  kind: "memory_create" | "memory_update" | "memory_archive" | "memory_delete" | "estimate_save";
+  memory: {
+    id: string | null;
+    subject: string;
+    type: "opportunity" | "visit" | "quotation" | "commercial_note";
+    summary: string;
+    clientReference: string | null;
+    location: string | null;
+    estimatedAmountCents: number | null;
+    businessStatus: "open" | "won" | "lost" | "archived";
+  };
+  estimate: {
+    revenueCents: number;
+    costs: EstimateCostBreakdown;
+    contingencyCents: number;
+    contingencyBasisPoints: number | null;
+    materialsResponsibility: "aires" | "client" | "shared" | "unknown";
+    calculation: EstimateCalculation;
+  } | null;
+  expiresAt: string;
+};
+
+export type AssistantProposalUnion = AssistantProposal | AssistantMemoryProposal;
+
 export type ConfirmAssistantFinancialProposalResponse = {
   entryId: string;
   proposalId: string;
@@ -122,7 +169,7 @@ export type ConfirmAssistantFinancialProposalResponse = {
 
 export type AssistantMessageResponse = {
   answer: string;
-  proposal?: AssistantProposal;
+  proposal?: AssistantProposalUnion;
 };
 
 export const formatBrl = (amountCents: number): string =>
