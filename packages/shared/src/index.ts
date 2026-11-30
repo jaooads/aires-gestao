@@ -60,6 +60,45 @@ export type ConfirmAdvanceResponse = {
   confirmedAt: string;
 };
 
+export const assistantExpenseCategorySchema = z.enum([
+  "Material",
+  "Mão de obra",
+  "Transporte",
+  "Equipamento",
+  "Alimentação",
+  "Administrativo",
+  "Outros",
+]);
+
+export type AssistantExpenseCategory = z.infer<typeof assistantExpenseCategorySchema>;
+
+export type AssistantFinancialProposal = {
+  id: string;
+  status: "pending" | "confirmed" | "cancelled" | "expired";
+  kind: "advance" | "expense";
+  worker: LookupItem | null;
+  project: LookupItem | null;
+  amountCents: number;
+  occurredOn: string;
+  category: AssistantExpenseCategory | null;
+  description: string | null;
+  note: string | null;
+  expiresAt: string;
+};
+
+export type ConfirmAssistantFinancialProposalResponse = {
+  entryId: string;
+  proposalId: string;
+  idempotencyKey: string;
+  alreadyProcessed: boolean;
+  confirmedAt: string;
+};
+
+export type AssistantMessageResponse = {
+  answer: string;
+  proposal?: AssistantFinancialProposal;
+};
+
 export const formatBrl = (amountCents: number): string =>
   new Intl.NumberFormat("pt-BR", {
     style: "currency",
