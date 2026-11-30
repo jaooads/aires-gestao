@@ -165,6 +165,7 @@ export type ConfirmAssistantFinancialProposalResponse = {
   idempotencyKey: string;
   alreadyProcessed: boolean;
   confirmedAt: string;
+  message: string;
 };
 
 export type AssistantMessageResponse = {

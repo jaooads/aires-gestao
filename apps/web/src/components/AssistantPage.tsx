@@ -276,15 +276,12 @@ export function AssistantPage({ session }: { session: Session }) {
     setDraft("");
     setError("");
     setSending(true);
+    setProposals([]);
     setMessages((current) => [...current, { role: "user", content: message }]);
     try {
       const result = await api.askAssistant(session, message);
       setMessages((current) => [...current, { role: "assistant", content: result.answer }]);
-      if (result.proposal)
-        setProposals((current) => [
-          result.proposal!,
-          ...current.filter((item) => item.id !== result.proposal!.id),
-        ]);
+      if (result.proposal) setProposals([result.proposal]);
       if (transcribed) clearRecording();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível consultar agora.");
@@ -301,6 +298,7 @@ export function AssistantPage({ session }: { session: Session }) {
     try {
       await api.clearAssistant(session);
       setMessages([]);
+      setProposals([]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível limpar a conversa.");
     }
@@ -311,7 +309,7 @@ export function AssistantPage({ session }: { session: Session }) {
     setProposalActionId(proposal.id);
     setError("");
     try {
-      await api.confirmAssistantProposal(session, proposal.id, crypto.randomUUID());
+      const result = await api.confirmAssistantProposal(session, proposal.id, crypto.randomUUID());
       setProposals((current) =>
         current.map((item) => (item.id === proposal.id ? { ...item, status: "confirmed" } : item)),
       );
@@ -319,7 +317,7 @@ export function AssistantPage({ session }: { session: Session }) {
         ...current,
         {
           role: "assistant",
-          content: `${proposalTitle(proposal)} confirmado e registrado com sucesso.`,
+          content: result.message,
         },
       ]);
     } catch (reason) {

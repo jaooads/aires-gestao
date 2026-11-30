@@ -60,6 +60,20 @@ const activeTranscriptions = new Set<string>();
 const audioBodyParser = raw({ type: () => true, limit: transcriptionFileLimit() });
 const writableRoles = ["owner", "admin", "finance"] as const;
 
+export const assistantProposalConfirmationMessage = (proposalType: string): string =>
+  ({
+    worker_advance: "Vale / adiantamento confirmado e registrado com sucesso.",
+    expense: "Despesa confirmada e registrada com sucesso.",
+    client_registration: "Cliente confirmado e cadastrado com sucesso.",
+    project_registration: "Obra confirmada e cadastrada com sucesso.",
+    client_project_registration: "Cliente e obra confirmados e cadastrados com sucesso.",
+    memory_create: "Memória confirmada e guardada com sucesso.",
+    memory_update: "Memória confirmada e atualizada com sucesso.",
+    memory_archive: "Memória confirmada e arquivada com sucesso.",
+    memory_delete: "Memória confirmada e removida com sucesso.",
+    estimate_save: "Orçamento confirmado e salvo com sucesso.",
+  })[proposalType] ?? "Proposta confirmada com sucesso.";
+
 export function consumeAssistantRateLimit(key: string, now = Date.now()): boolean {
   const cutoff = now - 60_000;
   const recent = (rateBuckets.get(key) ?? []).filter((timestamp) => timestamp > cutoff);
@@ -266,12 +280,30 @@ assistantRouter.post(
       already_processed: boolean;
       confirmed_at: string;
     };
+    const confirmationMessage = assistantProposalConfirmationMessage(proposal.proposal_type);
+    if (!result.already_processed) {
+      try {
+        const history = await loadAssistantHistory(req.auth.organizationId, req.auth.user.id);
+        await saveAssistantHistory(req.auth.organizationId, req.auth.user.id, [
+          ...history,
+          { role: "assistant", content: confirmationMessage },
+        ]);
+      } catch (error) {
+        console.warn("Falha ao registrar confirmação no histórico do assistente", {
+          proposalId,
+          organizationId: req.auth.organizationId,
+          userId: req.auth.user.id,
+          name: error instanceof Error ? error.name : "unknown",
+        });
+      }
+    }
     const body: ConfirmAssistantFinancialProposalResponse = {
       entryId: result.entry_id ?? result.advance_id!,
       proposalId: result.proposal_id,
       idempotencyKey: result.idempotency_key,
       alreadyProcessed: result.already_processed,
       confirmedAt: result.confirmed_at,
+      message: confirmationMessage,
     };
     res.json(body);
   },
