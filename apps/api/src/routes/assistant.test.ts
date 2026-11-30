@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../config.js";
 import {
+  assistantProposalConfirmationMessage,
   consumeAssistantRateLimit,
   consumeTranscriptionRateLimit,
   mapAssistantError,
@@ -8,6 +9,15 @@ import {
 } from "./assistant.js";
 
 describe("assistant operational controls", () => {
+  it("uses grammatically correct confirmation messages", () => {
+    expect(assistantProposalConfirmationMessage("expense")).toBe(
+      "Despesa confirmada e registrada com sucesso.",
+    );
+    expect(assistantProposalConfirmationMessage("worker_advance")).toBe(
+      "Vale / adiantamento confirmado e registrado com sucesso.",
+    );
+  });
+
   it("rate limits repeated calls per organization and user", () => {
     const key = `org:user:${Math.random()}`;
     for (let index = 0; index < config.AI_RATE_LIMIT_PER_MINUTE; index += 1)
