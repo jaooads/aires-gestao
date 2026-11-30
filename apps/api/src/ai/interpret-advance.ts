@@ -54,4 +54,3 @@ export async function interpretAdvance(
   }
   return response.output_parsed;
 }
-

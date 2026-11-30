@@ -25,93 +25,88 @@ const todayInSaoPaulo = (): string =>
     day: "2-digit",
   }).format(new Date());
 
-advanceProposalsRouter.post(
-  "/",
-  requireAuth,
-  allowRoles(...writableRoles),
-  async (req, res) => {
-    const input = advanceProposalRequestSchema.parse(req.body);
-    const organizationId = req.auth.organizationId;
+advanceProposalsRouter.post("/", requireAuth, allowRoles(...writableRoles), async (req, res) => {
+  const input = advanceProposalRequestSchema.parse(req.body);
+  const organizationId = req.auth.organizationId;
 
-    const [projectsResult, workersResult] = await Promise.all([
-      adminClient
-        .from("projects")
-        .select("id, name")
-        .eq("organization_id", organizationId)
-        .eq("active", true),
-      adminClient
-        .from("workers")
-        .select("id, name")
-        .eq("organization_id", organizationId)
-        .eq("active", true),
-    ]);
-    const lookupError = projectsResult.error ?? workersResult.error;
-    if (lookupError) throw lookupError;
-    const projects = (projectsResult.data ?? []) as LookupItem[];
-    const workers = (workersResult.data ?? []) as LookupItem[];
+  const [projectsResult, workersResult] = await Promise.all([
+    adminClient
+      .from("projects")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .eq("active", true),
+    adminClient
+      .from("workers")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .eq("active", true),
+  ]);
+  const lookupError = projectsResult.error ?? workersResult.error;
+  if (lookupError) throw lookupError;
+  const projects = (projectsResult.data ?? []) as LookupItem[];
+  const workers = (workersResult.data ?? []) as LookupItem[];
 
-    let draft: AdvanceDraft;
-    let sourceText: string | null = null;
-    if (input.mode === "structured") {
-      const worker = workers.find(({ id }) => id === input.draft.workerId);
-      const project = projects.find(({ id }) => id === input.draft.projectId);
-      if (!worker || !project) {
-        throw new AppError(
-          422,
-          "invalid_lookup",
-          "Trabalhador ou obra não pertence à empresa ativa.",
-        );
-      }
-      draft = input.draft;
-    } else {
-      sourceText = input.message;
-      const interpreted = await interpretAdvance(input.message, todayInSaoPaulo());
-      if (interpreted.intent !== "create_advance") {
-        throw new AppError(422, "unsupported_intent", "A mensagem não descreve um vale.");
-      }
-      const worker = resolveByName(workers, interpreted.workerName, "Trabalhador");
-      const project = resolveByName(projects, interpreted.projectName, "Obra");
-      if (!interpreted.amountCents) {
-        throw new AppError(422, "missing_amount", "Valor do vale não informado.");
-      }
-      draft = {
-        workerId: worker.id,
-        projectId: project.id,
-        amountCents: interpreted.amountCents,
-        paidOn: interpreted.paidOn ?? todayInSaoPaulo(),
-        note: interpreted.note,
-      };
+  let draft: AdvanceDraft;
+  let sourceText: string | null = null;
+  if (input.mode === "structured") {
+    const worker = workers.find(({ id }) => id === input.draft.workerId);
+    const project = projects.find(({ id }) => id === input.draft.projectId);
+    if (!worker || !project) {
+      throw new AppError(
+        422,
+        "invalid_lookup",
+        "Trabalhador ou obra não pertence à empresa ativa.",
+      );
     }
-
-    const id = randomUUID();
-    const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
-    const { error } = await adminClient.from("financial_proposals").insert({
-      id,
-      organization_id: organizationId,
-      proposal_type: "worker_advance",
-      status: "pending",
-      payload: draft,
-      source_text: sourceText,
-      created_by: req.auth.user.id,
-      expires_at: expiresAt,
-    });
-    if (error) throw error;
-
-    const worker = workers.find(({ id: workerId }) => workerId === draft.workerId)!;
-    const project = projects.find(({ id: projectId }) => projectId === draft.projectId)!;
-    const body: AdvanceProposalResponse = {
-      id,
-      status: "pending",
-      worker,
-      project,
-      amountCents: draft.amountCents,
-      paidOn: draft.paidOn,
-      note: draft.note,
-      expiresAt,
+    draft = input.draft;
+  } else {
+    sourceText = input.message;
+    const interpreted = await interpretAdvance(input.message, todayInSaoPaulo());
+    if (interpreted.intent !== "create_advance") {
+      throw new AppError(422, "unsupported_intent", "A mensagem não descreve um vale.");
+    }
+    const worker = resolveByName(workers, interpreted.workerName, "Trabalhador");
+    const project = resolveByName(projects, interpreted.projectName, "Obra");
+    if (!interpreted.amountCents) {
+      throw new AppError(422, "missing_amount", "Valor do vale não informado.");
+    }
+    draft = {
+      workerId: worker.id,
+      projectId: project.id,
+      amountCents: interpreted.amountCents,
+      paidOn: interpreted.paidOn ?? todayInSaoPaulo(),
+      note: interpreted.note,
     };
-    res.status(201).json(body);
-  },
-);
+  }
+
+  const id = randomUUID();
+  const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+  const { error } = await adminClient.from("financial_proposals").insert({
+    id,
+    organization_id: organizationId,
+    proposal_type: "worker_advance",
+    status: "pending",
+    payload: draft,
+    source_text: sourceText,
+    created_by: req.auth.user.id,
+    expires_at: expiresAt,
+  });
+  if (error) throw error;
+
+  const worker = workers.find(({ id: workerId }) => workerId === draft.workerId)!;
+  const project = projects.find(({ id: projectId }) => projectId === draft.projectId)!;
+  const body: AdvanceProposalResponse = {
+    id,
+    status: "pending",
+    worker,
+    project,
+    amountCents: draft.amountCents,
+    paidOn: draft.paidOn,
+    note: draft.note,
+    expiresAt,
+  };
+  res.status(201).json(body);
+});
 
 advanceProposalsRouter.post(
   "/:proposalId/confirm",
@@ -154,4 +149,3 @@ advanceProposalsRouter.post(
     res.json(body);
   },
 );
-

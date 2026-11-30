@@ -35,32 +35,51 @@ describe("audio upload validation", () => {
   });
 
   it("rejects empty recordings", async () => {
-    await expect(validateAudioUpload(Buffer.alloc(20), "audio/wav")).rejects.toMatchObject({ status: 400, code: "audio_empty" });
+    await expect(validateAudioUpload(Buffer.alloc(20), "audio/wav")).rejects.toMatchObject({
+      status: 400,
+      code: "audio_empty",
+    });
   });
 
   it("rejects unsupported MIME types", async () => {
-    await expect(validateAudioUpload(wavBuffer(1), "application/octet-stream")).rejects.toMatchObject({ status: 415, code: "audio_type_unsupported" });
+    await expect(
+      validateAudioUpload(wavBuffer(1), "application/octet-stream"),
+    ).rejects.toMatchObject({ status: 415, code: "audio_type_unsupported" });
   });
 
   it("rejects MIME spoofing and malicious files", async () => {
-    await expect(validateAudioUpload(Buffer.alloc(512, 65), "audio/wav")).rejects.toMatchObject({ status: 415, code: "audio_content_invalid" });
+    await expect(validateAudioUpload(Buffer.alloc(512, 65), "audio/wav")).rejects.toMatchObject({
+      status: 415,
+      code: "audio_content_invalid",
+    });
   });
 
   it("rejects files above the configured size", async () => {
-    await expect(validateAudioUpload(Buffer.alloc(config.AI_AUDIO_MAX_BYTES + 1), "audio/wav")).rejects.toMatchObject({ status: 413, code: "audio_too_large" });
+    await expect(
+      validateAudioUpload(Buffer.alloc(config.AI_AUDIO_MAX_BYTES + 1), "audio/wav"),
+    ).rejects.toMatchObject({ status: 413, code: "audio_too_large" });
   });
 
   it("rejects recordings above the configured duration", async () => {
-    await expect(validateAudioUpload(wavBuffer(config.AI_AUDIO_MAX_DURATION_SECONDS + 1), "audio/wav")).rejects.toMatchObject({ status: 413, code: "audio_too_long" });
+    await expect(
+      validateAudioUpload(wavBuffer(config.AI_AUDIO_MAX_DURATION_SECONDS + 1), "audio/wav"),
+    ).rejects.toMatchObject({ status: 413, code: "audio_too_long" });
   });
 });
 
 describe("transcription response", () => {
   it("returns only reviewed text and normalized usage", () => {
-    expect(normalizeTranscriptionResponse({ text: "  Quanto foi gasto?  ", usage: { type: "duration", seconds: 3.4 } })).toEqual({ text: "Quanto foi gasto?", usage: { type: "duration", seconds: 3.4 } });
+    expect(
+      normalizeTranscriptionResponse({
+        text: "  Quanto foi gasto?  ",
+        usage: { type: "duration", seconds: 3.4 },
+      }),
+    ).toEqual({ text: "Quanto foi gasto?", usage: { type: "duration", seconds: 3.4 } });
   });
 
   it("rejects an empty provider transcription", () => {
-    expect(() => normalizeTranscriptionResponse({ text: "   " })).toThrowError("Não foi possível entender a gravação");
+    expect(() => normalizeTranscriptionResponse({ text: "   " })).toThrowError(
+      "Não foi possível entender a gravação",
+    );
   });
 });

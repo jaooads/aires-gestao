@@ -46,7 +46,11 @@ app.use("/api/assistant", assistantRouter);
 const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof ZodError) {
     res.status(400).json({
-      error: { code: "invalid_request", message: "Revise os dados informados.", details: error.issues },
+      error: {
+        code: "invalid_request",
+        message: "Revise os dados informados.",
+        details: error.issues,
+      },
     });
     return;
   }
@@ -64,4 +68,3 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
 };
 
 app.use(errorHandler);
-

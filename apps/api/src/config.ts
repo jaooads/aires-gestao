@@ -8,7 +8,10 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url(),
   SUPABASE_PUBLISHABLE_KEY: z.string().min(10),
   SUPABASE_SECRET_KEY: z.string().min(10),
-  SUPABASE_DB_SCHEMA: z.string().regex(/^[a-z][a-z0-9_]*$/).default("aires"),
+  SUPABASE_DB_SCHEMA: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]*$/)
+    .default("aires"),
   OPENAI_API_KEY: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.string().min(10).optional(),
@@ -29,4 +32,3 @@ const envSchema = z.object({
 });
 
 export const config = envSchema.parse(process.env);
-

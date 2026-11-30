@@ -82,7 +82,14 @@ export type Project = {
 
 export type LedgerEntry = {
   id: string;
-  type: "worker_advance" | "worker_payment" | "daily_payment" | "advance" | "expense" | "receipt" | "reversal";
+  type:
+    | "worker_advance"
+    | "worker_payment"
+    | "daily_payment"
+    | "advance"
+    | "expense"
+    | "receipt"
+    | "reversal";
   direction: "in" | "out";
   description: string;
   amountCents: number;
@@ -121,4 +128,5 @@ export type AppData = {
 };
 
 export type Section = "home" | "projects" | "finance" | "people" | "assistant" | "more";
-export type ModalKind = "project" | "worker" | "advance" | "expense" | "receipt" | "contract" | "stage" | "link-worker";
+export type ModalKind =
+  "project" | "worker" | "advance" | "expense" | "receipt" | "contract" | "stage" | "link-worker";

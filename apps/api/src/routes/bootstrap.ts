@@ -40,4 +40,3 @@ bootstrapRouter.get("/", requireAuth, async (req, res) => {
   };
   res.json(body);
 });
-
