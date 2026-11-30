@@ -148,6 +148,7 @@ export const api = {
   confirmPayrollClosing: (session: Session, id: string, idempotencyKey: string) => request<PayrollClosing>(`/api/payroll/${id}/confirm`, session, { method: "POST", headers: { "idempotency-key": idempotencyKey } }),
   assistantHistory: (session: Session) => request<{ enabled: boolean; messages: Array<{ role: "user" | "assistant"; content: string }> }>("/api/assistant", session),
   askAssistant: (session: Session, message: string) => request<{ answer: string }>("/api/assistant/messages", session, { method: "POST", body: JSON.stringify({ message }) }),
+  transcribeAssistantAudio: (session: Session, audio: Blob, signal?: AbortSignal) => request<{ text: string; operationId: string; durationSeconds: number }>("/api/assistant/transcribe", session, { method: "POST", headers: { "content-type": audio.type }, body: audio, signal: signal ?? null }),
   clearAssistant: (session: Session) => request<void>("/api/assistant", session, { method: "DELETE" }),
 };
 

@@ -15,12 +15,17 @@ const envSchema = z.object({
   ),
   OPENAI_MODEL: z.string().min(1).default("gpt-6.2-astra"),
   OPENAI_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(20_000),
+  OPENAI_TRANSCRIPTION_MODEL: z.string().min(1).default("gpt-4o-mini-transcribe"),
+  OPENAI_TRANSCRIPTION_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(30_000),
   AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(60).default(10),
   AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(100).max(4_000).default(700),
   AI_MAX_TOOL_CALLS: z.coerce.number().int().min(1).max(10).default(4),
   AI_HISTORY_MESSAGES: z.coerce.number().int().min(2).max(20).default(8),
   AI_CONTEXT_TTL_MINUTES: z.coerce.number().int().min(5).max(1_440).default(60),
   AI_MONTHLY_TOKEN_BUDGET: z.coerce.number().int().min(1_000).default(250_000),
+  AI_AUDIO_MAX_BYTES: z.coerce.number().int().min(1_024).max(25_000_000).default(10_485_760),
+  AI_AUDIO_MAX_DURATION_SECONDS: z.coerce.number().int().min(1).max(600).default(120),
+  AI_TRANSCRIPTION_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(30).default(5),
 });
 
 export const config = envSchema.parse(process.env);
