@@ -35,4 +35,3 @@ export function resolveByName(
 
   throw new AppError(422, "entity_not_found", `${entityLabel} não encontrado.`);
 }
-

@@ -3,12 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const migration = readFileSync(
-  fileURLToPath(
-    new URL(
-      "../../../supabase/migrations/202611230001_initial.sql",
-      import.meta.url,
-    ),
-  ),
+  fileURLToPath(new URL("../../../supabase/migrations/202611230001_initial.sql", import.meta.url)),
   "utf8",
 );
 

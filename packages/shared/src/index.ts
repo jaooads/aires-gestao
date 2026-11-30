@@ -1,11 +1,6 @@
 import { z } from "zod";
 
-export const organizationRoleSchema = z.enum([
-  "owner",
-  "admin",
-  "finance",
-  "viewer",
-]);
+export const organizationRoleSchema = z.enum(["owner", "admin", "finance", "viewer"]);
 
 export type OrganizationRole = z.infer<typeof organizationRoleSchema>;
 
@@ -84,10 +79,12 @@ export type WorkerPaymentModel = z.infer<typeof workerPaymentModelSchema>;
 export const paymentFrequencySchema = z.enum(["daily", "weekly", "biweekly", "monthly"]);
 export type PaymentFrequency = z.infer<typeof paymentFrequencySchema>;
 
-const textWithFallback = (fallback: string) => z.preprocess(
-  (value) => value === null || (typeof value === "string" && value.trim() === "") ? fallback : value,
-  z.string().trim().min(2).max(120),
-);
+const textWithFallback = (fallback: string) =>
+  z.preprocess(
+    (value) =>
+      value === null || (typeof value === "string" && value.trim() === "") ? fallback : value,
+    z.string().trim().min(2).max(120),
+  );
 
 export const contractPricingModelSchema = z.enum(["fixed_contract", "stage", "hourly"]);
 export type ContractPricingModel = z.infer<typeof contractPricingModelSchema>;
@@ -103,10 +100,9 @@ export const createProjectSchema = z.object({
   endsOn: z.iso.date().nullable().default(null),
 });
 
-export const updateProjectSchema = createProjectSchema.partial().refine(
-  (value) => Object.keys(value).length > 0,
-  "Informe ao menos um campo para atualizar.",
-);
+export const updateProjectSchema = createProjectSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, "Informe ao menos um campo para atualizar.");
 
 export const createWorkerSchema = z
   .object({
@@ -123,13 +119,25 @@ export const createWorkerSchema = z
   })
   .superRefine((value, context) => {
     if (value.paymentType === "daily" && value.dailyRateCents === null) {
-      context.addIssue({ code: "custom", path: ["dailyRateCents"], message: "Informe o valor da diária." });
+      context.addIssue({
+        code: "custom",
+        path: ["dailyRateCents"],
+        message: "Informe o valor da diária.",
+      });
     }
     if (value.paymentType === "hourly" && value.hourlyRateCents === null) {
-      context.addIssue({ code: "custom", path: ["hourlyRateCents"], message: "Informe o valor por hora." });
+      context.addIssue({
+        code: "custom",
+        path: ["hourlyRateCents"],
+        message: "Informe o valor por hora.",
+      });
     }
     if (value.paymentType === "weekly" && value.weeklyRateCents === null) {
-      context.addIssue({ code: "custom", path: ["weeklyRateCents"], message: "Informe o valor semanal." });
+      context.addIssue({
+        code: "custom",
+        path: ["weeklyRateCents"],
+        message: "Informe o valor semanal.",
+      });
     }
   });
 
@@ -161,10 +169,18 @@ export const createContractSchema = z
   })
   .superRefine((value, context) => {
     if (value.pricingModel === "hourly" && value.hourlyRateCents === null) {
-      context.addIssue({ code: "custom", path: ["hourlyRateCents"], message: "Informe o valor por hora." });
+      context.addIssue({
+        code: "custom",
+        path: ["hourlyRateCents"],
+        message: "Informe o valor por hora.",
+      });
     }
     if (value.pricingModel === "fixed_contract" && value.contractedAmountCents === null) {
-      context.addIssue({ code: "custom", path: ["contractedAmountCents"], message: "Informe o valor contratado." });
+      context.addIssue({
+        code: "custom",
+        path: ["contractedAmountCents"],
+        message: "Informe o valor contratado.",
+      });
     }
   });
 
@@ -250,7 +266,11 @@ export type ProjectRecord = {
   endsOn: string | null;
   createdAt: string;
   updatedAt: string;
-  summary: FinancialSummary & { contractedCents: number; receivedCents: number; laborCostCents: number };
+  summary: FinancialSummary & {
+    contractedCents: number;
+    receivedCents: number;
+    laborCostCents: number;
+  };
 };
 
 export type WorkerRecord = {
@@ -324,7 +344,13 @@ export type FinancialMutationResponse = MutationResponse & {
   alreadyProcessed: boolean;
 };
 
-export const timeEntryStatusSchema = z.enum(["full_day", "half_day", "hourly", "absence", "day_off"]);
+export const timeEntryStatusSchema = z.enum([
+  "full_day",
+  "half_day",
+  "hourly",
+  "absence",
+  "day_off",
+]);
 export type TimeEntryStatus = z.infer<typeof timeEntryStatusSchema>;
 
 export const payrollClosureStatusSchema = z.enum(["draft", "review", "paid", "cancelled"]);
@@ -335,24 +361,38 @@ const timeEntryBaseSchema = z.object({
   projectId: z.uuid(),
   workDate: z.iso.date(),
   status: timeEntryStatusSchema,
-  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().default(null),
-  endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().default(null),
+  startTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullable()
+    .default(null),
+  endTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullable()
+    .default(null),
   breakMinutes: z.number().int().min(0).max(1_440).default(0),
   note: z.string().trim().max(500).nullable().default(null),
 });
 
 export const createTimeEntrySchema = timeEntryBaseSchema.superRefine((value, context) => {
   if (value.status === "hourly" && (!value.startTime || !value.endTime)) {
-    context.addIssue({ code: "custom", path: ["startTime"], message: "Informe início e fim para jornada por horas." });
+    context.addIssue({
+      code: "custom",
+      path: ["startTime"],
+      message: "Informe início e fim para jornada por horas.",
+    });
   }
 });
 
-export const updateTimeEntrySchema = timeEntryBaseSchema.omit({ workerId: true }).partial().refine(
-  (value) => Object.keys(value).length > 0,
-  "Informe ao menos um campo para atualizar.",
-);
+export const updateTimeEntrySchema = timeEntryBaseSchema
+  .omit({ workerId: true })
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, "Informe ao menos um campo para atualizar.");
 
-export const batchTimeEntriesSchema = z.object({ entries: z.array(createTimeEntrySchema).min(1).max(100) });
+export const batchTimeEntriesSchema = z.object({
+  entries: z.array(createTimeEntrySchema).min(1).max(100),
+});
 
 export const payrollAdjustmentSchema = z.object({
   kind: z.enum(["addition", "deduction"]),
@@ -360,25 +400,35 @@ export const payrollAdjustmentSchema = z.object({
   reason: z.string().trim().min(3).max(300),
 });
 
-export const payrollPreviewSchema = z.object({
-  workerId: z.uuid(),
-  periodStart: z.iso.date(),
-  periodEnd: z.iso.date(),
-  selectedAdvanceIds: z.array(z.uuid()).max(100).default([]),
-  adjustments: z.array(payrollAdjustmentSchema).max(50).default([]),
-}).refine((value) => value.periodEnd >= value.periodStart, {
-  path: ["periodEnd"], message: "O fim do período deve ser igual ou posterior ao início.",
-}).refine((value) => new Set(value.selectedAdvanceIds).size === value.selectedAdvanceIds.length, {
-  path: ["selectedAdvanceIds"], message: "Cada vale pode ser selecionado somente uma vez.",
-});
+export const payrollPreviewSchema = z
+  .object({
+    workerId: z.uuid(),
+    periodStart: z.iso.date(),
+    periodEnd: z.iso.date(),
+    selectedAdvanceIds: z.array(z.uuid()).max(100).default([]),
+    adjustments: z.array(payrollAdjustmentSchema).max(50).default([]),
+  })
+  .refine((value) => value.periodEnd >= value.periodStart, {
+    path: ["periodEnd"],
+    message: "O fim do período deve ser igual ou posterior ao início.",
+  })
+  .refine((value) => new Set(value.selectedAdvanceIds).size === value.selectedAdvanceIds.length, {
+    path: ["selectedAdvanceIds"],
+    message: "Cada vale pode ser selecionado somente uma vez.",
+  });
 
 export const createPayrollClosureSchema = payrollPreviewSchema.safeExtend({
-  allocations: z.array(z.object({ projectId: z.uuid(), amountCents: moneyCentsSchema })).min(1).max(100),
+  allocations: z
+    .array(z.object({ projectId: z.uuid(), amountCents: moneyCentsSchema }))
+    .min(1)
+    .max(100),
   note: z.string().trim().max(1_000).nullable().default(null),
   paidOn: z.iso.date(),
 });
 
-export const updatePayrollClosureStatusSchema = z.object({ status: z.enum(["review", "cancelled"]) });
+export const updatePayrollClosureStatusSchema = z.object({
+  status: z.enum(["review", "cancelled"]),
+});
 
 export type CreateTimeEntryInput = z.infer<typeof createTimeEntrySchema>;
 export type UpdateTimeEntryInput = z.infer<typeof updateTimeEntrySchema>;
@@ -440,4 +490,3 @@ export type PayrollClosureRecord = PayrollPreviewResponse & {
   createdAt: string;
   updatedAt: string;
 };
-

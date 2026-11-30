@@ -3,11 +3,7 @@ import { organizationRoleSchema, type OrganizationRole } from "@aires/shared";
 import { AppError } from "../errors.js";
 import { adminClient, authClient } from "../supabase.js";
 
-export async function requireAuth(
-  req: Request,
-  _res: Response,
-  next: NextFunction,
-): Promise<void> {
+export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   try {
     const authorization = req.header("authorization");
     if (!authorization?.startsWith("Bearer ")) {
@@ -76,4 +72,3 @@ export const allowRoles =
     }
     next();
   };
-

@@ -2,19 +2,32 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const baseMigration = readFileSync(fileURLToPath(new URL(
-  "../../../supabase/migrations/202611240002_workforce_payroll.sql",
-  import.meta.url,
-)), "utf8");
-const hardeningMigration = readFileSync(fileURLToPath(new URL(
-  "../../../supabase/migrations/202611250001_workforce_payroll_hardening.sql",
-  import.meta.url,
-)), "utf8");
+const baseMigration = readFileSync(
+  fileURLToPath(
+    new URL("../../../supabase/migrations/202611240002_workforce_payroll.sql", import.meta.url),
+  ),
+  "utf8",
+);
+const hardeningMigration = readFileSync(
+  fileURLToPath(
+    new URL(
+      "../../../supabase/migrations/202611250001_workforce_payroll_hardening.sql",
+      import.meta.url,
+    ),
+  ),
+  "utf8",
+);
 const migration = `${baseMigration}\n${hardeningMigration}`;
 
 describe("integridade de jornadas e pagamentos", () => {
   it("isola as novas tabelas por organização com RLS", () => {
-    for (const table of ["payroll_closures", "time_entries", "payroll_adjustments", "payroll_allocations", "payroll_closure_advances"]) {
+    for (const table of [
+      "payroll_closures",
+      "time_entries",
+      "payroll_adjustments",
+      "payroll_allocations",
+      "payroll_closure_advances",
+    ]) {
       expect(migration).toContain(`alter table aires.${table} enable row level security`);
       expect(migration).toContain(`create policy ${table}_select`);
     }

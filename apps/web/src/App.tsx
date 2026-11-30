@@ -34,43 +34,79 @@ export default function App() {
       setLoading(false);
       const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
         setSession(nextSession);
-        if (!nextSession) { setAppData(null); apiAuthRetryUsed.current = false; }
+        if (!nextSession) {
+          setAppData(null);
+          apiAuthRetryUsed.current = false;
+        }
       });
       unsubscribe = () => authListener.subscription.unsubscribe();
     })();
-    return () => { cancelled = true; unsubscribe?.(); };
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, []);
 
   useEffect(() => {
     if (!session) return;
     setError("");
-    void api.app(session).then((nextData) => {
-      apiAuthRetryUsed.current = false;
-      setAppData(nextData);
-    }).catch(async (requestError: unknown) => {
-      if (requestError instanceof ApiError && requestError.code === "invalid_token") {
-        if (apiAuthRetryUsed.current) {
+    void api
+      .app(session)
+      .then((nextData) => {
+        apiAuthRetryUsed.current = false;
+        setAppData(nextData);
+      })
+      .catch(async (requestError: unknown) => {
+        if (requestError instanceof ApiError && requestError.code === "invalid_token") {
+          if (apiAuthRetryUsed.current) {
+            await supabase.auth.signOut();
+            return;
+          }
+          apiAuthRetryUsed.current = true;
+          const { data, error: refreshError } = await supabase.auth.refreshSession();
+          if (!refreshError && data.session?.access_token !== session.access_token) {
+            setSession(data.session);
+            return;
+          }
           await supabase.auth.signOut();
           return;
         }
-        apiAuthRetryUsed.current = true;
-        const { data, error: refreshError } = await supabase.auth.refreshSession();
-        if (!refreshError && data.session?.access_token !== session.access_token) {
-          setSession(data.session);
-          return;
-        }
-        await supabase.auth.signOut();
-        return;
-      }
-      setError(requestError instanceof Error ? requestError.message : "Falha ao carregar.");
-    });
+        setError(requestError instanceof Error ? requestError.message : "Falha ao carregar.");
+      });
   }, [session]);
 
   if (!supabaseConfigured) return <SupabaseSetup />;
-  if (loading) return <div className="loading-page"><span className="spinner" />Carregando…</div>;
+  if (loading)
+    return (
+      <div className="loading-page">
+        <span className="spinner" />
+        Carregando…
+      </div>
+    );
   if (!session) return <Login />;
-  if (error) return <div className="fatal-state"><h1>Não foi possível abrir a gestão</h1><p>{error}</p><button className="primary-button" onClick={() => window.location.reload()}>Tentar novamente</button></div>;
-  if (!appData) return <div className="loading-page"><span className="spinner" />Preparando sua empresa…</div>;
+  if (error)
+    return (
+      <div className="fatal-state">
+        <h1>Não foi possível abrir a gestão</h1>
+        <p>{error}</p>
+        <button className="primary-button" onClick={() => window.location.reload()}>
+          Tentar novamente
+        </button>
+      </div>
+    );
+  if (!appData)
+    return (
+      <div className="loading-page">
+        <span className="spinner" />
+        Preparando sua empresa…
+      </div>
+    );
 
-  return <ProductApp session={session} initialData={appData} onSignOut={() => void supabase.auth.signOut()} />;
+  return (
+    <ProductApp
+      session={session}
+      initialData={appData}
+      onSignOut={() => void supabase.auth.signOut()}
+    />
+  );
 }

@@ -11,4 +11,3 @@ export const supabase = createClient(
   url || "http://127.0.0.1:54321",
   publishableKey || "supabase-not-configured",
 );
-
