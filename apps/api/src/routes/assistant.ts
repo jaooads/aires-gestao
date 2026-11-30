@@ -23,6 +23,7 @@ import {
 } from "../ai/assistant-service.js";
 import { isFinancialActionRequest } from "../ai/interpret-financial-action.js";
 import { isRegistrationActionRequest } from "../ai/interpret-registration-action.js";
+import { isMemoryEstimateRequest } from "../ai/interpret-memory-estimate.js";
 import { loadAppSnapshot } from "../services/app-snapshot.js";
 import {
   clearAssistantHistory,
@@ -46,6 +47,10 @@ import {
   createAssistantRegistrationProposal,
   listAssistantRegistrationProposals,
 } from "../services/assistant-registration-proposals.js";
+import {
+  handleAssistantMemoryEstimate,
+  listAssistantMemoryProposals,
+} from "../services/assistant-memory-estimates.js";
 
 export const assistantRouter = Router();
 const requestSchema = z.object({ message: z.string().trim().min(2).max(1_000) });
@@ -154,11 +159,12 @@ assistantRouter.get("/", requireAuth, async (req, res) => {
 });
 
 assistantRouter.get("/proposals", requireAuth, async (req, res) => {
-  const [financial, registrations] = await Promise.all([
+  const [financial, registrations, memories] = await Promise.all([
     listAssistantFinancialProposals(req.auth.organizationId, req.auth.user.id),
     listAssistantRegistrationProposals(req.auth.organizationId, req.auth.user.id),
+    listAssistantMemoryProposals(req.auth.organizationId, req.auth.user.id),
   ]);
-  res.json({ proposals: [...financial, ...registrations] });
+  res.json({ proposals: [...financial, ...registrations, ...memories] });
 });
 
 assistantRouter.post(
@@ -193,6 +199,11 @@ assistantRouter.post(
       "client_registration",
       "project_registration",
       "client_project_registration",
+      "memory_create",
+      "memory_update",
+      "memory_archive",
+      "memory_delete",
+      "estimate_save",
     ];
     if (!proposal || !supportedTypes.includes(proposal.proposal_type))
       throw new AppError(404, "proposal_not_found", "Proposta não encontrada.");
@@ -200,11 +211,20 @@ assistantRouter.post(
     if (payload.version !== 1)
       throw new AppError(409, "proposal_version_invalid", "A versão da proposta é inválida.");
 
-    const rpcName = proposal.proposal_type.endsWith("_registration")
-      ? "confirm_registration_proposal"
-      : proposal.proposal_type === "worker_advance"
-        ? "confirm_assistant_advance_proposal"
-        : "confirm_expense_proposal";
+    const memoryTypes = [
+      "memory_create",
+      "memory_update",
+      "memory_archive",
+      "memory_delete",
+      "estimate_save",
+    ];
+    const rpcName = memoryTypes.includes(proposal.proposal_type)
+      ? "confirm_memory_estimate_proposal"
+      : proposal.proposal_type.endsWith("_registration")
+        ? "confirm_registration_proposal"
+        : proposal.proposal_type === "worker_advance"
+          ? "confirm_assistant_advance_proposal"
+          : "confirm_expense_proposal";
     const { data, error } = await adminClient.rpc(rpcName, {
       p_proposal_id: proposalId,
       p_actor_user_id: req.auth.user.id,
@@ -226,6 +246,16 @@ assistantRouter.post(
         throw new AppError(409, "duplicate_client", "Esse cliente já está cadastrado.");
       if (error.message.includes("duplicate_project"))
         throw new AppError(409, "duplicate_project", "Essa obra já está cadastrada.");
+      if (error.message.includes("memory_version_conflict"))
+        throw new AppError(
+          409,
+          "memory_version_conflict",
+          "A memória mudou depois desta prévia. Prepare uma nova proposta.",
+        );
+      if (error.message.includes("memory_unavailable"))
+        throw new AppError(409, "memory_unavailable", "A memória não está mais disponível.");
+      if (error.message.includes("duplicate_memory"))
+        throw new AppError(409, "duplicate_memory", "Já existe uma memória com esse assunto.");
       throw error;
     }
     const result = data as {
@@ -396,6 +426,39 @@ assistantRouter.post("/messages", requireAuth, async (req, res) => {
       return;
     } catch (error) {
       if (error instanceof AppError && [409, 422].includes(error.status)) {
+        await saveAssistantHistory(req.auth.organizationId, req.auth.user.id, [
+          ...history,
+          { role: "user", content: message },
+          { role: "assistant", content: error.message },
+        ]);
+        res.json({ answer: error.message } satisfies AssistantMessageResponse);
+        return;
+      }
+      if (error instanceof AppError) throw error;
+      throw mapAssistantError(error);
+    }
+  }
+
+  if (isMemoryEstimateRequest(message)) {
+    const monthlyUsage = await getMonthlyTokenUsage(req.auth.organizationId);
+    if (monthlyUsage >= config.AI_MONTHLY_TOKEN_BUDGET)
+      throw new AppError(429, "ai_budget_reached", "O limite mensal do Assistente foi atingido.");
+    try {
+      const result = await handleAssistantMemoryEstimate({
+        organizationId: req.auth.organizationId,
+        userId: req.auth.user.id,
+        message,
+        canWrite: writableRoles.includes(req.auth.role as (typeof writableRoles)[number]),
+      });
+      await saveAssistantHistory(req.auth.organizationId, req.auth.user.id, [
+        ...history,
+        { role: "user", content: message },
+        { role: "assistant", content: result.answer },
+      ]);
+      res.json(result satisfies AssistantMessageResponse);
+      return;
+    } catch (error) {
+      if (error instanceof AppError && [404, 409, 422].includes(error.status)) {
         await saveAssistantHistory(req.auth.organizationId, req.auth.user.id, [
           ...history,
           { role: "user", content: message },
