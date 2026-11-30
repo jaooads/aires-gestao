@@ -22,6 +22,7 @@ import {
   runAssistantTurn,
 } from "../ai/assistant-service.js";
 import { isFinancialActionRequest } from "../ai/interpret-financial-action.js";
+import { isRegistrationActionRequest } from "../ai/interpret-registration-action.js";
 import { loadAppSnapshot } from "../services/app-snapshot.js";
 import {
   clearAssistantHistory,
@@ -41,6 +42,10 @@ import {
   listAssistantFinancialProposals,
 } from "../services/assistant-financial-proposals.js";
 import { adminClient } from "../supabase.js";
+import {
+  createAssistantRegistrationProposal,
+  listAssistantRegistrationProposals,
+} from "../services/assistant-registration-proposals.js";
 
 export const assistantRouter = Router();
 const requestSchema = z.object({ message: z.string().trim().min(2).max(1_000) });
@@ -149,11 +154,11 @@ assistantRouter.get("/", requireAuth, async (req, res) => {
 });
 
 assistantRouter.get("/proposals", requireAuth, async (req, res) => {
-  const proposals = await listAssistantFinancialProposals(
-    req.auth.organizationId,
-    req.auth.user.id,
-  );
-  res.json({ proposals });
+  const [financial, registrations] = await Promise.all([
+    listAssistantFinancialProposals(req.auth.organizationId, req.auth.user.id),
+    listAssistantRegistrationProposals(req.auth.organizationId, req.auth.user.id),
+  ]);
+  res.json({ proposals: [...financial, ...registrations] });
 });
 
 assistantRouter.post(
@@ -182,14 +187,22 @@ assistantRouter.post(
       .eq("created_by", req.auth.user.id)
       .maybeSingle();
     if (proposalError) throw proposalError;
-    if (!proposal || !["worker_advance", "expense"].includes(proposal.proposal_type))
+    const supportedTypes = [
+      "worker_advance",
+      "expense",
+      "client_registration",
+      "project_registration",
+      "client_project_registration",
+    ];
+    if (!proposal || !supportedTypes.includes(proposal.proposal_type))
       throw new AppError(404, "proposal_not_found", "Proposta não encontrada.");
     const payload = proposal.payload as Record<string, unknown>;
     if (payload.version !== 1)
       throw new AppError(409, "proposal_version_invalid", "A versão da proposta é inválida.");
 
-    const rpcName =
-      proposal.proposal_type === "worker_advance"
+    const rpcName = proposal.proposal_type.endsWith("_registration")
+      ? "confirm_registration_proposal"
+      : proposal.proposal_type === "worker_advance"
         ? "confirm_assistant_advance_proposal"
         : "confirm_expense_proposal";
     const { data, error } = await adminClient.rpc(rpcName, {
@@ -209,6 +222,10 @@ assistantRouter.post(
           "idempotency_conflict",
           "Esta confirmação conflita com outra operação.",
         );
+      if (error.message.includes("duplicate_client"))
+        throw new AppError(409, "duplicate_client", "Esse cliente já está cadastrado.");
+      if (error.message.includes("duplicate_project"))
+        throw new AppError(409, "duplicate_project", "Essa obra já está cadastrada.");
       throw error;
     }
     const result = data as {
@@ -335,6 +352,41 @@ assistantRouter.post("/messages", requireAuth, async (req, res) => {
         message,
       });
       const answer = "Preparei a proposta abaixo. Confira todos os dados antes de confirmar.";
+      await saveAssistantHistory(req.auth.organizationId, req.auth.user.id, [
+        ...history,
+        { role: "user", content: message },
+        { role: "assistant", content: answer },
+      ]);
+      res.json({ answer, proposal } satisfies AssistantMessageResponse);
+      return;
+    } catch (error) {
+      if (error instanceof AppError && [409, 422].includes(error.status)) {
+        await saveAssistantHistory(req.auth.organizationId, req.auth.user.id, [
+          ...history,
+          { role: "user", content: message },
+          { role: "assistant", content: error.message },
+        ]);
+        res.json({ answer: error.message } satisfies AssistantMessageResponse);
+        return;
+      }
+      if (error instanceof AppError) throw error;
+      throw mapAssistantError(error);
+    }
+  }
+
+  if (isRegistrationActionRequest(message)) {
+    if (!writableRoles.includes(req.auth.role as (typeof writableRoles)[number]))
+      throw new AppError(403, "insufficient_role", "Você não pode preparar cadastros.");
+    const monthlyUsage = await getMonthlyTokenUsage(req.auth.organizationId);
+    if (monthlyUsage >= config.AI_MONTHLY_TOKEN_BUDGET)
+      throw new AppError(429, "ai_budget_reached", "O limite mensal do Assistente foi atingido.");
+    try {
+      const proposal = await createAssistantRegistrationProposal({
+        organizationId: req.auth.organizationId,
+        userId: req.auth.user.id,
+        message,
+      });
+      const answer = "Preparei o cadastro abaixo. Confira os dados antes de confirmar.";
       await saveAssistantHistory(req.auth.organizationId, req.auth.user.id, [
         ...history,
         { role: "user", content: message },

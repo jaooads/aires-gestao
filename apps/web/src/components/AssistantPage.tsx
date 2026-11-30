@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import type { AssistantFinancialProposal } from "@aires/shared";
+import type { AssistantFinancialProposal, AssistantProposal } from "@aires/shared";
 import {
   Bot,
   CheckCircle2,
@@ -18,6 +18,8 @@ import { api } from "../lib/api";
 
 type Message = { role: "user" | "assistant"; content: string };
 const suggestions = [
+  "Cadastre a Ana como cliente.",
+  "Crie uma obra de ampliação para o Roberto.",
   "Hoje dei 200 reais de vale para o Marcelo na Obra do Centro.",
   "Hoje gastei 80 reais de combustível.",
   "Qual é o resumo financeiro da empresa?",
@@ -37,10 +39,20 @@ const formatTimer = (seconds: number) =>
 const formatMoney = (cents: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 const formatDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR");
+const isFinancialProposal = (proposal: AssistantProposal): proposal is AssistantFinancialProposal =>
+  proposal.kind === "advance" || proposal.kind === "expense";
+const proposalTitle = (proposal: AssistantProposal) =>
+  ({
+    advance: "Vale / adiantamento",
+    expense: "Despesa",
+    client: "Cadastro de cliente",
+    project: "Cadastro de obra",
+    client_project: "Cadastro de cliente e obra",
+  })[proposal.kind];
 
 export function AssistantPage({ session }: { session: Session }) {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [proposals, setProposals] = useState<AssistantFinancialProposal[]>([]);
+  const [proposals, setProposals] = useState<AssistantProposal[]>([]);
   const [proposalActionId, setProposalActionId] = useState("");
   const [enabled, setEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -266,7 +278,7 @@ export function AssistantPage({ session }: { session: Session }) {
     }
   };
 
-  const confirmProposal = async (proposal: AssistantFinancialProposal) => {
+  const confirmProposal = async (proposal: AssistantProposal) => {
     if (proposalActionId) return;
     setProposalActionId(proposal.id);
     setError("");
@@ -279,7 +291,7 @@ export function AssistantPage({ session }: { session: Session }) {
         ...current,
         {
           role: "assistant",
-          content: `${proposal.kind === "advance" ? "Vale" : "Despesa"} confirmado e registrado com sucesso.`,
+          content: `${proposalTitle(proposal)} confirmado e registrado com sucesso.`,
         },
       ]);
     } catch (reason) {
@@ -291,7 +303,7 @@ export function AssistantPage({ session }: { session: Session }) {
     }
   };
 
-  const cancelProposal = async (proposal: AssistantFinancialProposal, correct = false) => {
+  const cancelProposal = async (proposal: AssistantProposal, correct = false) => {
     if (proposalActionId) return;
     setProposalActionId(proposal.id);
     setError("");
@@ -301,13 +313,18 @@ export function AssistantPage({ session }: { session: Session }) {
         current.map((item) => (item.id === proposal.id ? { ...item, status: "cancelled" } : item)),
       );
       if (correct) {
-        const subject =
-          proposal.kind === "advance"
-            ? `vale para ${proposal.worker?.name ?? "o trabalhador"}`
-            : `despesa de ${proposal.description ?? proposal.category ?? "empresa"}`;
-        setDraft(
-          `Registre um ${subject}, no valor de ${formatMoney(proposal.amountCents)}, realizado em ${formatDate(proposal.occurredOn)}. Corrigindo: `,
-        );
+        if (isFinancialProposal(proposal)) {
+          const subject =
+            proposal.kind === "advance"
+              ? `vale para ${proposal.worker?.name ?? "o trabalhador"}`
+              : `despesa de ${proposal.description ?? proposal.category ?? "empresa"}`;
+          setDraft(
+            `Registre um ${subject}, no valor de ${formatMoney(proposal.amountCents)}, realizado em ${formatDate(proposal.occurredOn)}. Corrigindo: `,
+          );
+        } else {
+          const project = proposal.project ? ` e a obra ${proposal.project.name}` : "";
+          setDraft(`Cadastre o cliente ${proposal.client.name}${project}. Corrigindo: `);
+        }
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível cancelar a proposta.");
@@ -336,7 +353,7 @@ export function AssistantPage({ session }: { session: Session }) {
           <div className="assistant-notice">
             <Sparkles size={18} />
             <span>
-              <strong>Consulta e lançamentos seguros.</strong> Vales e despesas só são registrados
+              <strong>Consulta e ações seguras.</strong> Cadastros e lançamentos só são registrados
               depois da sua confirmação.
             </span>
           </div>
@@ -374,10 +391,8 @@ export function AssistantPage({ session }: { session: Session }) {
               <article className="assistant-proposal" key={proposal.id}>
                 <header>
                   <div>
-                    <span>PROPOSTA DE LANÇAMENTO</span>
-                    <strong>
-                      {proposal.kind === "advance" ? "Vale / adiantamento" : "Despesa"}
-                    </strong>
+                    <span>PROPOSTA PARA REVISÃO</span>
+                    <strong>{proposalTitle(proposal)}</strong>
                   </div>
                   <small className={`proposal-status ${proposal.status}`}>
                     {
@@ -390,42 +405,124 @@ export function AssistantPage({ session }: { session: Session }) {
                     }
                   </small>
                 </header>
-                <dl>
-                  {proposal.worker && (
-                    <div>
-                      <dt>Trabalhador</dt>
-                      <dd>{proposal.worker.name}</dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt>Obra</dt>
-                    <dd>{proposal.project?.name ?? "Despesa geral"}</dd>
-                  </div>
-                  <div>
-                    <dt>Valor</dt>
-                    <dd>{formatMoney(proposal.amountCents)}</dd>
-                  </div>
-                  <div>
-                    <dt>Data</dt>
-                    <dd>{formatDate(proposal.occurredOn)}</dd>
-                  </div>
-                  {proposal.category && (
-                    <div>
-                      <dt>Categoria</dt>
-                      <dd>{proposal.category}</dd>
-                    </div>
-                  )}
-                  {(proposal.description || proposal.note) && (
-                    <div>
-                      <dt>Descrição</dt>
-                      <dd>{proposal.description ?? proposal.note}</dd>
-                    </div>
-                  )}
-                </dl>
-                <p>
-                  <strong>Efeito financeiro:</strong> saída de caixa
-                  {proposal.kind === "advance" && "; valor antecipado a compensar no fechamento"}.
-                </p>
+                {isFinancialProposal(proposal) ? (
+                  <>
+                    <dl>
+                      {proposal.worker && (
+                        <div>
+                          <dt>Trabalhador</dt>
+                          <dd>{proposal.worker.name}</dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt>Obra</dt>
+                        <dd>{proposal.project?.name ?? "Despesa geral"}</dd>
+                      </div>
+                      <div>
+                        <dt>Valor</dt>
+                        <dd>{formatMoney(proposal.amountCents)}</dd>
+                      </div>
+                      <div>
+                        <dt>Data</dt>
+                        <dd>{formatDate(proposal.occurredOn)}</dd>
+                      </div>
+                      {proposal.category && (
+                        <div>
+                          <dt>Categoria</dt>
+                          <dd>{proposal.category}</dd>
+                        </div>
+                      )}
+                      {(proposal.description || proposal.note) && (
+                        <div>
+                          <dt>Descrição</dt>
+                          <dd>{proposal.description ?? proposal.note}</dd>
+                        </div>
+                      )}
+                    </dl>
+                    <p>
+                      <strong>Efeito financeiro:</strong> saída de caixa
+                      {proposal.kind === "advance" &&
+                        "; valor antecipado a compensar no fechamento"}
+                      .
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <dl>
+                      <div>
+                        <dt>Cliente</dt>
+                        <dd>
+                          {proposal.client.name}
+                          {!proposal.client.isNew && " · já cadastrado"}
+                        </dd>
+                      </div>
+                      {proposal.client.phone && (
+                        <div>
+                          <dt>Telefone</dt>
+                          <dd>{proposal.client.phone}</dd>
+                        </div>
+                      )}
+                      {proposal.client.address && (
+                        <div>
+                          <dt>Endereço do cliente</dt>
+                          <dd>{proposal.client.address}</dd>
+                        </div>
+                      )}
+                      {proposal.project && (
+                        <>
+                          <div>
+                            <dt>Obra</dt>
+                            <dd>{proposal.project.name}</dd>
+                          </div>
+                          {proposal.project.address && (
+                            <div>
+                              <dt>Endereço da obra</dt>
+                              <dd>{proposal.project.address}</dd>
+                            </div>
+                          )}
+                          {proposal.project.startsOn && (
+                            <div>
+                              <dt>Início</dt>
+                              <dd>{formatDate(proposal.project.startsOn)}</dd>
+                            </div>
+                          )}
+                          {proposal.project.pricingModel && (
+                            <div>
+                              <dt>Modalidade</dt>
+                              <dd>
+                                {
+                                  {
+                                    fixed_contract: "Empreitada",
+                                    stage: "Por etapas",
+                                    hourly: "Por hora",
+                                  }[proposal.project.pricingModel]
+                                }
+                              </dd>
+                            </div>
+                          )}
+                          {(proposal.project.contractedAmountCents ||
+                            proposal.project.hourlyRateCents) && (
+                            <div>
+                              <dt>
+                                {proposal.project.hourlyRateCents ? "Valor por hora" : "Contrato"}
+                              </dt>
+                              <dd>
+                                {formatMoney(
+                                  proposal.project.hourlyRateCents ??
+                                    proposal.project.contractedAmountCents!,
+                                )}
+                              </dd>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </dl>
+                    <p>
+                      <strong>Efeito financeiro:</strong> nenhum recebimento ou despesa será criado
+                      por este cadastro.
+                    </p>
+                  </>
+                )}
                 {proposal.status === "pending" && (
                   <footer>
                     <button
@@ -572,7 +669,7 @@ export function AssistantPage({ session }: { session: Session }) {
                   void send(draft);
                 }
               }}
-              placeholder="Ex.: Hoje gastei R$ 80 de combustível"
+              placeholder="Ex.: Cadastre a Ana como cliente"
               disabled={
                 !enabled || sending || voiceState === "recording" || voiceState === "transcribing"
               }

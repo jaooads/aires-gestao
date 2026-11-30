@@ -86,6 +86,32 @@ export type AssistantFinancialProposal = {
   expiresAt: string;
 };
 
+export type AssistantRegistrationProposal = {
+  id: string;
+  status: "pending" | "confirmed" | "cancelled" | "expired";
+  kind: "client" | "project" | "client_project";
+  client: {
+    id: string | null;
+    name: string;
+    phone: string | null;
+    address: string | null;
+    isNew: boolean;
+  };
+  project: {
+    name: string;
+    address: string | null;
+    description: string | null;
+    startsOn: string | null;
+    endsOn: string | null;
+    contractedAmountCents: number | null;
+    pricingModel: "fixed_contract" | "stage" | "hourly" | null;
+    hourlyRateCents: number | null;
+  } | null;
+  expiresAt: string;
+};
+
+export type AssistantProposal = AssistantFinancialProposal | AssistantRegistrationProposal;
+
 export type ConfirmAssistantFinancialProposalResponse = {
   entryId: string;
   proposalId: string;
@@ -96,7 +122,7 @@ export type ConfirmAssistantFinancialProposalResponse = {
 
 export type AssistantMessageResponse = {
   answer: string;
-  proposal?: AssistantFinancialProposal;
+  proposal?: AssistantProposal;
 };
 
 export const formatBrl = (amountCents: number): string =>

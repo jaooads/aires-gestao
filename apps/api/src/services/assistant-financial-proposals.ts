@@ -171,6 +171,7 @@ export async function listAssistantFinancialProposals(
     .eq("organization_id", organizationId)
     .eq("created_by", userId)
     .eq("status", "pending")
+    .in("proposal_type", ["worker_advance", "expense"])
     .lt("expires_at", new Date().toISOString());
   if (expirationResult.error) throw expirationResult.error;
 
