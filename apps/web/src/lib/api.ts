@@ -34,6 +34,7 @@ export class ApiError extends Error {
 async function request<T>(path: string, session: Session, init?: RequestInit): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
+    cache: "no-store",
     headers: {
       authorization: `Bearer ${session.access_token}`,
       "content-type": "application/json",

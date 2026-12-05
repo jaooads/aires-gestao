@@ -31,6 +31,17 @@
 * {
   box-sizing: border-box;
 }
+.connection-status:not(:empty) {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  padding: 8px 16px;
+  background: var(--brand-graphite);
+  color: white;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
 body {
   margin: 0;
   min-width: 320px;
