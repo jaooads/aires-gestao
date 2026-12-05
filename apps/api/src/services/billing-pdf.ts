@@ -99,10 +99,11 @@ export async function renderBillingPdf(data: BillingDetails, number: number, tim
   };
   tableHeader();
   data.items.forEach((item, index) => {
+    const description = item.description.toLocaleUpperCase("pt-BR");
     pdf.font("Helvetica").fontSize(10);
     const height = Math.max(
       26,
-      pdf.heightOfString(item.description, { width: columns[0].width }) + 16,
+      pdf.heightOfString(description, { width: columns[0].width }) + 16,
     );
     if (y + height + (index === data.items.length - 1 ? 52 : 0) > 748) {
       newPage();
@@ -111,7 +112,7 @@ export async function renderBillingPdf(data: BillingDetails, number: number, tim
     if (index % 2 === 0) pdf.rect(left, y, width, height).fill("#f4f3f0");
     pdf.fillColor(charcoal);
     const cells = [
-      item.description,
+      description,
       item.quantity === null ? "—" : `${quantity.format(Number(item.quantity))} ${item.unit}`,
       item.unitPriceCents === null ? "—" : money.format(item.unitPriceCents / 100),
       money.format(item.totalCents / 100),
