@@ -603,3 +603,51 @@ export type PayrollClosureRecord = PayrollPreviewResponse & {
   createdAt: string;
   updatedAt: string;
 };
+
+export type BillingItemInput = {
+  id: string;
+  description: string;
+  quantity: string | null;
+  unit: string | null;
+  unitPriceCents: number | null;
+  flatCents: number | null;
+};
+
+export type BillingItem = BillingItemInput & { totalCents: number };
+export type BillingInput = {
+  projectId: string;
+  clientId: string | null;
+  contractId: string | null;
+  fromDate: string | null;
+  toDate: string | null;
+  classification: "measurement" | "contract_charge" | "additional";
+  items: BillingItemInput[];
+};
+export type BillingDetails = Omit<BillingInput, "items"> & {
+  items: BillingItem[];
+  totalCents: number;
+  organizationName: string;
+  issuerTaxId?: string;
+  issuerAddress?: string;
+  issuerPhone?: string;
+  projectName: string;
+  projectAddress: string | null;
+  clientName: string | null;
+  clientAddress: string | null;
+  contractName: string | null;
+};
+export type BillingDocument = {
+  id: string;
+  previous_id: string | null;
+  status: "draft" | "issued" | "cancelled" | "replaced";
+  version: number;
+  number: number | null;
+  issued_at: string | null;
+  details: BillingDetails;
+};
+export type BillingOption = { id: string; name: string };
+export type BillingOptions = {
+  projects: Array<BillingOption & { client_id: string | null }>;
+  clients: BillingOption[];
+  contracts: Array<BillingOption & { project_id: string }>;
+};
