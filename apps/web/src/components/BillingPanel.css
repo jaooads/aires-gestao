@@ -1,0 +1,76 @@
+.billing-panel {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.billing-panel h2,
+.billing-panel h3,
+.billing-panel p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.billing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.billing-review,
+.billing-history-item {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.billing-review ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.billing-review li {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+  justify-content: space-between;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.billing-review li small {
+  display: block;
+}
+
+.billing-review li strong {
+  flex-shrink: 0;
+}
+
+.billing-panel summary {
+  cursor: pointer;
+}
+
+.billing-history-item {
+  margin: 8px 0;
+}
+
+.billing-editor,
+.billing-item {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+}
+
+.billing-item,
+.billing-editor > .billing-actions {
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
+.billing-editor input,
+.billing-editor select {
+  width: 100%;
+}

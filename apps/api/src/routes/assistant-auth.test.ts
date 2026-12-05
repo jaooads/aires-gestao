@@ -34,6 +34,9 @@ describe("assistant authentication", () => {
     ["GET", "/api/assistant/proposals"],
     ["POST", "/api/assistant/proposals/00000000-0000-4000-8000-000000000000/confirm"],
     ["POST", "/api/assistant/proposals/00000000-0000-4000-8000-000000000000/cancel"],
+    ["GET", "/api/billing"],
+    ["GET", "/api/billing/00000000-0000-4000-8000-000000000000/pdf"],
+    ["POST", "/api/billing/00000000-0000-4000-8000-000000000000/issue"],
   ])("rejects unauthenticated financial proposal operation %s %s", async (method, path) => {
     const response = await fetch(`${baseUrl}${path}`, { method });
     expect(response.status).toBe(401);
