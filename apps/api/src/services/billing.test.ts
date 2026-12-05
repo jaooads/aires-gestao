@@ -190,6 +190,8 @@ describe("PDF de faturamento", () => {
     expect(pageText.length).toBeGreaterThan(1);
     expect(pageText[0]).toContain("João Gonçalves");
     expect(pageText[0]).toContain("Aires Construções");
+    expect(pageText[0]).toContain("MEDIÇÃO Nº 1");
+    expect(pageText[0]).not.toContain("Medição nº");
     for (const page of pageText) expect(page).toContain("Quantidade");
     expect(pageText.at(-1)).toContain("Total faturado");
   });
