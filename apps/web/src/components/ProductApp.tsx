@@ -197,7 +197,9 @@ export function ProductApp({ session, initialData, onSignOut }: Props) {
               refresh={refresh}
             />
           )}
-          {section === "assistant" && <AssistantPage session={session} />}
+          {section === "assistant" && (
+            <AssistantPage session={session} canBill={data.role !== "viewer"} />
+          )}
           {section === "more" && <MorePage data={data} onSignOut={onSignOut} />}
         </main>
       </div>

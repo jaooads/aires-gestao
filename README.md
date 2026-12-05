@@ -77,6 +77,15 @@ npm run build
 - O Supabase Auth é compartilhado pelo projeto, mas associação à empresa e autorização ficam nas tabelas e políticas do Aires.
 - Cotas, indisponibilidade e manutenção continuam compartilhadas com o outro sistema hospedado no mesmo projeto.
 
+## Implantação de faturamentos
+
+1. Aplique as migrations pendentes em ordem no Supabase, incluindo `202611290005_billing_documents.sql` antes de publicar a API que usa o módulo. Valide em um ambiente de teste antes de aplicar em produção.
+2. No Render, mantenha o checkout do monorepo no build e na execução da API. O template usa `apps/web/public/branding/att.png` tanto no desenvolvimento quanto no código compilado. Instale as dependências com `npm ci`.
+3. Se houver dados oficiais verificados, cadastre CNPJ, endereço e telefone em `aires.billing_settings` para o UUID da empresa. Use `monthly_token_limit` para substituir o limite mensal padrão `AI_MONTHLY_TOKEN_BUDGET`. Campos opcionais vazios ficam fora do PDF.
+4. Publique o frontend pelo workflow existente após atualizar a API. No Assistente Aires, abra **Faturamentos** para criar manualmente ou envie uma mensagem sobre faturamento por texto ou áudio.
+
+Os PDFs são gravados em tabela PostgreSQL privada, junto com a emissão e a auditoria. O download passa pela API autenticada. O documento pode ser corrigido ou cancelado sem remover a versão anterior nem movimentar o caixa. Os valores de uma medição são arredondados por item para o centavo mais próximo, com meio centavo arredondado para cima.
+
 ## Próximas entregas sugeridas
 
 1. Apuração e pagamento de diárias/horas, com compensação automática de adiantamentos.

@@ -5,6 +5,7 @@ import type {
   AssistantMemoryProposal,
   AssistantProposal,
   AssistantProposalUnion,
+  BillingDocument,
 } from "@aires/shared";
 import {
   Bot,
@@ -20,6 +21,8 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { billingApi, isBillingMessage } from "../lib/billing";
+import { BillingPanel } from "./BillingPanel";
 
 type Message = { role: "user" | "assistant"; content: string };
 const suggestions = [
@@ -78,7 +81,13 @@ const proposalActionLabel = (proposal: AssistantProposalUnion) =>
     }) as Record<string, string>
   )[proposal.kind] ?? "Confirmar";
 
-export function AssistantPage({ session }: { session: Session }) {
+export function AssistantPage({
+  session,
+  canBill = false,
+}: {
+  session: Session;
+  canBill?: boolean;
+}) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [proposals, setProposals] = useState<AssistantProposalUnion[]>([]);
   const [proposalActionId, setProposalActionId] = useState("");
@@ -87,6 +96,11 @@ export function AssistantPage({ session }: { session: Session }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
+  const [billingMode, setBillingMode] = useState(false);
+  const [billingDraft, setBillingDraft] = useState<BillingDocument | null>(null);
+  const [billingDocument, setBillingDocument] = useState<BillingDocument | null>(null);
+  const billingRequest = useRef<{ message: string; id: string } | null>(null);
+  const sendingRef = useRef(false);
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "recorded" | "transcribing">(
     "idle",
   );
@@ -272,20 +286,37 @@ export function AssistantPage({ session }: { session: Session }) {
 
   const send = async (text: string) => {
     const message = text.trim();
-    if (!message || sending || !enabled) return;
+    if (!message || sendingRef.current || !enabled) return;
+    sendingRef.current = true;
     setDraft("");
     setError("");
     setSending(true);
     setProposals([]);
     setMessages((current) => [...current, { role: "user", content: message }]);
     try {
-      const result = await api.askAssistant(session, message);
-      setMessages((current) => [...current, { role: "assistant", content: result.answer }]);
-      if (result.proposal) setProposals([result.proposal]);
+      if (canBill && (billingMode || isBillingMessage(message))) {
+        const request =
+          billingRequest.current?.message === message
+            ? billingRequest.current
+            : { message, id: crypto.randomUUID() };
+        billingRequest.current = request;
+        const result = await billingApi.interpret(session, message, request.id);
+        billingRequest.current = null;
+        setBillingMode(true);
+        if (result.draft !== undefined) setBillingDraft(result.draft);
+        if (result.document) setBillingDocument(result.document);
+        setMessages((current) => [...current, { role: "assistant", content: result.answer }]);
+      } else {
+        const result = await api.askAssistant(session, message);
+        setMessages((current) => [...current, { role: "assistant", content: result.answer }]);
+        if (result.proposal) setProposals([result.proposal]);
+      }
       if (transcribed) clearRecording();
     } catch (reason) {
+      if (billingRequest.current) setDraft(message);
       setError(reason instanceof Error ? reason.message : "Não foi possível consultar agora.");
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -383,13 +414,40 @@ export function AssistantPage({ session }: { session: Session }) {
           </button>
         )}
       </div>
+      {canBill && (
+        <>
+          <button
+            type="button"
+            className="secondary-button"
+            aria-pressed={billingMode}
+            disabled={sending}
+            onClick={() => setBillingMode((value) => !value)}
+          >
+            {billingMode
+              ? "Voltar à conversa geral"
+              : billingDraft
+                ? "Continuar faturamento"
+                : "Abrir faturamentos"}
+          </button>
+          <div hidden={!billingMode}>
+            <BillingPanel
+              session={session}
+              draft={billingDraft}
+              onDraft={setBillingDraft}
+              selected={billingDocument}
+              busyChat={sending}
+            />
+          </div>
+        </>
+      )}
       <div className="assistant-layout">
         <div className="assistant-chat">
           <div className="assistant-notice">
             <Sparkles size={18} />
             <span>
-              <strong>Consulta, memória e ações seguras.</strong> Nada é guardado ou registrado sem
-              sua confirmação.
+              {billingMode
+                ? "Informe os serviços por texto ou áudio. A emissão exige confirmação."
+                : "Consulte seus dados e confirme antes de registrar operações."}
             </span>
           </div>
           <div className="assistant-messages" aria-live="polite">
