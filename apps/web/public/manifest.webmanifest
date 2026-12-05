@@ -1,0 +1,34 @@
+{
+  "id": "./",
+  "name": "Aires Gestão",
+  "short_name": "Aires",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f3f0",
+  "theme_color": "#f4510b",
+  "icons": [
+    {
+      "src": "branding/att.png",
+      "sizes": "1254x1254",
+      "type": "image/png"
+    },
+    {
+      "src": "branding/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "branding/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "branding/pwa-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
